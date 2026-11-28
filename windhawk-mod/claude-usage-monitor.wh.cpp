@@ -2,7 +2,7 @@
 // @id              claude-usage-monitor
 // @name            Claude Usage Monitor
 // @description     Displays Claude account usage beside the Windows Start button (Windows 11 acrylic UI, animated)
-// @version         1.4.0
+// @version         1.5.0
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
@@ -70,7 +70,7 @@ static constexpr int INDICATOR_HEIGHT = 30;
 static constexpr int INDICATOR_DIAMETER = 20;
 // Left edge of the dock = Taskbar.TaskbarFrame left margin set in Taskbar Styler
 // (in DIPs, scaled by DPI at runtime). Keep in sync with Margin=120,0,$DockMargin,0
-static constexpr int DOCK_LEFT_MARGIN = 120;
+static constexpr int DOCK_LEFT_MARGIN = 170;
 // Space between the dock's left edge and the indicator
 static constexpr int DOCK_INNER_PAD = 25;
 static constexpr int POPUP_WIDTH = 344;
@@ -124,6 +124,7 @@ struct AccountUsage {
     bool ready;
     bool hasData;
     bool present; // file account-N.json ada
+    char email[96]; // chromeEmail: email akun Google yang login di profil Chrome
 };
 
 static AccountUsage g_accounts[MAX_ACCOUNTS] = {};
@@ -153,6 +154,9 @@ static float g_popupElapsed = 0.0f; // detik sejak popup dibuka (untuk stagger)
 static float g_popupDispS[MAX_ACCOUNTS] = {}; // diindeks nomor slot akun
 static float g_popupDispW[MAX_ACCOUNTS] = {};
 static float g_rowHoverT[MAX_ACCOUNTS] = {};   // diindeks posisi baris
+static int g_hoverLink = -1;                   // baris yang link "Account N"-nya di-hover
+static float g_linkHoverT[MAX_ACCOUNTS] = {};  // animasi hover link, per baris
+static float g_linkHitW[MAX_ACCOUNTS] = {};    // lebar area klik link (diisi saat menggambar)
 static float g_scrollCur = 0.0f;    // offset scroll yang digambar (px)
 static float g_scrollTarget = 0.0f; // offset scroll tujuan (px)
 static float g_scrollShow = 0.0f;   // 0..1 visibilitas scrollbar (memudar)
@@ -244,6 +248,16 @@ static int RowAtY(int y) {
     if (y < ROW_TOP || y >= VIEW_BOTTOM) return -1;
     int k = (int)((y - ROW_TOP + g_scrollCur) / ROW_PITCH);
     return (k >= 0 && k < g_visibleCount) ? k : -1;
+}
+
+// Baris yang link "Account N"-nya ada di bawah koordinat (x, y) popup, atau -1.
+static int LinkAt(int x, int y) {
+    int k = RowAtY(y);
+    if (k < 0) return -1;
+    float top = ROW_TOP + k * ROW_PITCH - g_scrollCur;
+    if (y < top + 6.0f || y > top + 32.0f) return -1;
+    if (x < 22 || x > 22 + g_linkHitW[k]) return -1;
+    return k;
 }
 
 // Breadcrumb ke %TEMP%\claude-usage-trace.txt (untuk melacak di mana mod berhenti)
@@ -628,6 +642,13 @@ static void DrawTxt(
     StringFormat* format = GetCachedFormat(align);
     SolidBrush brush(ScaleAlpha(color));
     g.DrawString(text, -1, font, RectF(x, y, w, h), format, &brush);
+}
+
+static float MeasureTxtWidth(Graphics& g, const wchar_t* text, float size, bool bold) {
+    RectF box;
+    g.MeasureString(text, -1, GetCachedFont(size, bold),
+        RectF(0, 0, 1000, 40), GetCachedFormat(0), &box);
+    return box.Width;
 }
 
 // Permukaan Fluent: isian tint transparan + kilap tipis di atas (opsional cahaya hangat)
@@ -1151,6 +1172,28 @@ static const char* FindJsonValue(const char* start, const char* end, const char*
     return position;
 }
 
+// Membaca nilai string sederhana (tanpa escape unicode). false bila kosong/tidak ada.
+static bool JsonGetString(
+    const char* start, const char* end, const char* key, char* out, size_t count
+) {
+    out[0] = '\0';
+    const char* position = FindJsonValue(start, end, key);
+    if (!position || *position != '"') return false;
+
+    position++;
+    size_t n = 0;
+    while (position < end && *position && *position != '"') {
+        if (*position == '\\') {
+            position++;
+            if (!*position) break;
+        }
+        if (n + 1 < count) out[n++] = *position;
+        position++;
+    }
+    out[n] = '\0';
+    return n > 0 && *position == '"';
+}
+
 static bool JsonGetNumber(const char* start, const char* end, const char* key, double* output) {
     const char* position = FindJsonValue(start, end, key);
 
@@ -1294,6 +1337,9 @@ static bool RefreshUsageFromDatabase() {
             newUsage.updatedAt = (long long)lastUpdated;
         }
 
+        JsonGetString(g_fileBuffer, g_fileBuffer + bytesRead, "chromeEmail",
+            newUsage.email, sizeof(newUsage.email));
+
         parsed++;
 
         const AccountUsage& old = g_accounts[i];
@@ -1396,6 +1442,144 @@ static void FormatRemaining(long long resetMs, wchar_t* out, size_t count) {
 // ------------------------------------------------------------
 // Popup window
 // ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// Buka claude.ai di profil Chrome yang sesuai
+// ------------------------------------------------------------
+
+// Mencari di "profile.info_cache" (Local State) folder profil yang user_name-nya
+// (email akun Google yang login di Chrome) sama dengan `email`.
+static bool FindProfileForEmail(
+    const char* json, const char* email, char* outDir, size_t outCount
+) {
+    const char* os = nullptr;
+    const char* oe = nullptr;
+    if (!FindJsonObject(json, "info_cache", &os, &oe)) return false;
+
+    const char* p = os + 1;
+    while (p < oe) {
+        if (*p != '"') { p++; continue; }
+
+        // Nama kunci = nama folder profil ("Default", "Profile 1", ...)
+        const char* ks = p + 1;
+        const char* ke = ks;
+        while (ke < oe && *ke != '"') {
+            if (*ke == '\\') ke++;
+            ke++;
+        }
+        if (ke >= oe) return false;
+
+        p = SkipSpaces(ke + 1);
+        if (*p != ':') continue;
+        p = SkipSpaces(p + 1);
+        if (*p != '{') continue;
+
+        // Cari akhir objek profil
+        const char* q = p;
+        int depth = 0;
+        bool inString = false;
+        bool escaped = false;
+        for (; q < oe; q++) {
+            char c = *q;
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '"') inString = true;
+            else if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) break;
+        }
+        if (q >= oe) return false;
+
+        char userName[128];
+        if (JsonGetString(p, q, "user_name", userName, sizeof(userName)) &&
+            _stricmp(userName, email) == 0) {
+            size_t len = (size_t)(ke - ks);
+            if (len == 0 || len + 1 > outCount) return false;
+            memcpy(outDir, ks, len);
+            outDir[len] = '\0';
+            return true;
+        }
+
+        p = q + 1;
+    }
+    return false;
+}
+
+static bool LookupChromeProfile(const char* email, wchar_t* out, size_t count) {
+    WCHAR base[MAX_PATH] = {};
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
+    if (!n || n >= ARRAYSIZE(base)) return false;
+
+    WCHAR path[MAX_PATH] = {};
+    StringCchPrintfW(path, ARRAYSIZE(path),
+        L"%s\\Google\\Chrome\\User Data\\Local State", base);
+
+    HANDLE file = CreateFileW(path, GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+
+    DWORD size = GetFileSize(file, nullptr);
+    if (size == 0 || size == INVALID_FILE_SIZE || size > 8u * 1024u * 1024u) {
+        CloseHandle(file);
+        return false;
+    }
+
+    char* buffer = (char*)malloc((size_t)size + 1);
+    if (!buffer) {
+        CloseHandle(file);
+        return false;
+    }
+
+    DWORD bytesRead = 0;
+    bool ok = ReadFile(file, buffer, size, &bytesRead, nullptr) && bytesRead > 0;
+    CloseHandle(file);
+
+    bool found = false;
+    if (ok) {
+        buffer[bytesRead] = '\0';
+        char dir[64];
+        if (FindProfileForEmail(buffer, email, dir, sizeof(dir))) {
+            found = MultiByteToWideChar(CP_UTF8, 0, dir, -1, out, (int)count) > 0;
+        }
+    }
+
+    free(buffer);
+    return found;
+}
+
+// Membuka claude.ai/new di profil Chrome yang cocok dengan chromeEmail akun.
+// Bila email/profil tidak ditemukan, dibuka di profil Chrome terakhir yang aktif.
+static void OpenClaudeForAccount(int slot) {
+    if (slot < 0 || slot >= MAX_ACCOUNTS) return;
+
+    wchar_t profile[64] = L"";
+    bool matched = false;
+    if (g_accounts[slot].email[0]) {
+        matched = LookupChromeProfile(g_accounts[slot].email, profile, ARRAYSIZE(profile));
+    }
+
+    wchar_t params[200];
+    if (matched) {
+        StringCchPrintfW(params, ARRAYSIZE(params),
+            L"--profile-directory=\"%s\" https://claude.ai/new", profile);
+    } else {
+        StringCchCopyW(params, ARRAYSIZE(params), L"https://claude.ai/new");
+    }
+
+    Trace(L"buka claude: akun=%d cocok=%d profil=[%s]", slot + 1, matched ? 1 : 0, profile);
+
+    HINSTANCE result = ShellExecuteW(nullptr, L"open", L"chrome.exe", params,
+        nullptr, SW_SHOWNORMAL);
+    if ((INT_PTR)result <= 32) {
+        // Chrome tidak ditemukan: pakai browser default
+        ShellExecuteW(nullptr, L"open", L"https://claude.ai/new", nullptr,
+            nullptr, SW_SHOWNORMAL);
+    }
+}
 
 static constexpr int POPUP_RADIUS = 16; // diameter sudut (px) = radius 8px
 // ---- Pengaturan tema (ubah di sini untuk menyetel tampilan) ----
@@ -1509,7 +1693,39 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         float inner = (REAL)w - 44.0f;
 
         // Nama akun
-        DrawTxt(g, accountName, left, top + 8, 160, 24, kTextPrimary, 14, true, 0);
+        // Nama akun + ikon open-link. Bisa diklik: membuka claude.ai/new di profil
+        // Chrome yang sesuai.
+        {
+            float lh = EaseOutCubic(g_linkHoverT[k]);
+            Color linkColor = Lighten(kClaudeOrange, 0.25f);
+            float nameW = MeasureTxtWidth(g, accountName, 14, true);
+            g_linkHitW[k] = nameW + 26.0f;
+
+            DrawTxt(g, accountName, left, top + 8, 160, 24,
+                LerpColor(kTextPrimary, linkColor, lh), 14, true, 0);
+
+            // Ikon: kotak terbuka di kanan-atas + panah diagonal
+            float s = 4.5f + 0.4f * lh;
+            float ix = left + nameW + 10.0f;
+            float iy = top + 20.0f;
+            Pen iconPen(ScaleAlpha(LerpColor(kTextDim, linkColor, lh)), 1.2f);
+            iconPen.SetStartCap(LineCapRound);
+            iconPen.SetEndCap(LineCapRound);
+            iconPen.SetLineJoin(LineJoinRound);
+
+            PointF box[5] = {
+                PointF(ix + 0.5f, iy - s), PointF(ix - s, iy - s), PointF(ix - s, iy + s),
+                PointF(ix + s, iy + s), PointF(ix + s, iy - 0.5f),
+            };
+            g.DrawLines(&iconPen, box, 5);
+
+            PointF head[3] = {
+                PointF(ix + 1.0f, iy - s - 1.0f), PointF(ix + s + 1.0f, iy - s - 1.0f),
+                PointF(ix + s + 1.0f, iy - 1.0f),
+            };
+            g.DrawLines(&iconPen, head, 3);
+            g.DrawLine(&iconPen, ix - 1.0f, iy + 1.0f, ix + s + 1.0f, iy - s - 1.0f);
+        }
 
         if (!a.hasData) {
             DrawTxt(g, L"--", left, top + 8, inner, 24, kTextDim, 20, true, 2);
@@ -1600,6 +1816,7 @@ static void RequestClosePopup() {
     if (!g_popupWindow || !IsWindow(g_popupWindow) || g_popupClosing) return;
     g_popupClosing = true;
     g_hoverRow = -1;
+    g_hoverLink = -1;
     g_hoverClose = false;
     StartAnim();
 }
@@ -1629,6 +1846,7 @@ static LRESULT CALLBACK PopupWndProc(
         g_popupTracking = false;
         g_mouseIn = false;
         g_hoverRow = -1;
+        g_hoverLink = -1;
         g_hoverClose = false;
         g_popupClosedTick = GetTickCount64();
         if (g_indicatorWindow && !g_hiddenForFullscreen) {
@@ -1652,11 +1870,19 @@ static LRESULT CALLBACK PopupWndProc(
 
         if (!g_popupClosing) {
             g_hoverRow = RowAtY(y);
+            g_hoverLink = LinkAt(x, y);
             g_hoverClose = IsCloseHit(x, y);
             StartAnim();
         }
         return 0;
     }
+
+    case WM_SETCURSOR:
+        if (LOWORD(lParam) == HTCLIENT && g_hoverLink >= 0 && !g_popupClosing) {
+            SetCursor(LoadCursorW(nullptr, IDC_HAND));
+            return TRUE;
+        }
+        break;
 
     case WM_MOUSEWHEEL: {
         if (!g_popupClosing && MaxScroll() > 0.0f) {
@@ -1673,6 +1899,7 @@ static LRESULT CALLBACK PopupWndProc(
         g_mouseIn = false;
         g_popupTracking = false;
         g_hoverRow = -1;
+        g_hoverLink = -1;
         g_hoverClose = false;
         StartAnim();
         return 0;
@@ -1682,6 +1909,12 @@ static LRESULT CALLBACK PopupWndProc(
         int y = GET_Y_LPARAM(lParam);
         if (IsCloseHit(x, y)) {
             RequestClosePopup();
+        } else if (!g_popupClosing) {
+            int link = LinkAt(x, y);
+            if (link >= 0 && link < g_visibleCount) {
+                OpenClaudeForAccount(g_order[link]);
+                RequestClosePopup();
+            }
         }
         return 0;
     }
@@ -1760,10 +1993,12 @@ static void ShowPopup() {
     g_hoverClose = false;
     g_popupTracking = false;
     g_mouseIn = false;
+    g_hoverLink = -1;
     g_scrollCur = 0.0f;
     g_scrollTarget = 0.0f;
     g_scrollShow = MaxScroll() > 0.0f ? 1.0f : 0.0f;
     for (int i = 0; i < MAX_ACCOUNTS; i++) {
+        g_linkHoverT[i] = 0.0f;
         g_popupDispS[i] = 0.0f;
         g_popupDispW[i] = 0.0f;
         g_rowHoverT[i] = 0.0f;
@@ -2264,6 +2499,7 @@ static void AnimTick() {
         // Baris di bawah kursor ikut berubah saat isi bergeser karena scroll
         if (g_mouseIn && !g_popupClosing) {
             g_hoverRow = RowAtY(g_mouseY);
+            g_hoverLink = LinkAt(g_mouseX, g_mouseY);
             g_hoverClose = IsCloseHit(g_mouseX, g_mouseY);
         }
 
@@ -2282,6 +2518,10 @@ static void AnimTick() {
             float rowTarget = (!g_popupClosing && g_hoverRow == k) ? 1.0f : 0.0f;
             g_rowHoverT[k] = Approach(g_rowHoverT[k], rowTarget, dt / ROW_HOVER_DURATION);
             if (g_rowHoverT[k] != rowTarget) active = true;
+
+            float linkTarget = (!g_popupClosing && g_hoverLink == k) ? 1.0f : 0.0f;
+            g_linkHoverT[k] = Approach(g_linkHoverT[k], linkTarget, dt / ROW_HOVER_DURATION);
+            if (g_linkHoverT[k] != linkTarget) active = true;
         }
 
         float closeTarget = (!g_popupClosing && g_hoverClose) ? 1.0f : 0.0f;
