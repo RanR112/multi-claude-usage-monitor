@@ -182,6 +182,17 @@ export const STRINGS = {
     optBridgeHint:
         "The extension writes this profile's snapshot to the local Rust bridge. The Windows widget reads account-1.json, account-2.json and account-3.json, so use account-1, account-2 or account-3. Nothing is sent anywhere except the bridge running on this PC.",
     optBridgeInvalid: "Use 1-64 letters, digits, '-' or '_'",
+
+    // Welcome page (first install)
+    welcomeTitle: "Welcome to Claude Monitor",
+    welcomeIntro:
+        "Choose the profile this browser writes to. The Windows widget reads account-1, account-2 and account-3.",
+    welcomeProfile: "Profile ID",
+    welcomeProfileHint:
+        "Use account-1, account-2 or account-3. Letters, digits, '-' and '_' only. You can change this later in Settings.",
+    welcomeSave: "Save and finish",
+    welcomeSaved: "Saved. You can close this tab.",
+    welcomeInvalid: "Use 1-64 letters, digits, '-' or '_'",
 };
 
 const PLACEHOLDER = /\$P(\d+)\$/g;

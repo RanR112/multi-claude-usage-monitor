@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="orange" data-layout="classic">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,10 +12,7 @@
   <div class="header">
     <div class="header-left">
       <div class="logo">
-        <svg aria-hidden="true" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" fill="none">
-          <polyline points="2,10 5,10 7.5,5 10,15 12.5,7 15,10 18,10"
-            stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <img src="./icons/icon32.png" alt="Logo">
       </div>
       <div class="title-block">
         <span class="app-name">Claude Monitor</span>
@@ -34,127 +31,6 @@
         <option value="10">10m</option>
         <option value="60">60m</option>
       </select>
-      <div class="view-wrap" id="viewWrap">
-        <button class="view-btn" id="viewBtn" title="Display options" data-i18n-title="displayOptions" aria-haspopup="true" aria-expanded="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
-            <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
-            <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
-            <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
-          </svg>
-        </button>
-        <div class="view-menu" id="viewMenu" hidden>
-          <div class="view-menu-section" id="cardsSection" style="display:none">
-          <div class="view-menu-head">
-            <span class="view-menu-title" data-i18n="metrics">Metrics</span>
-            <button class="view-menu-all" id="viewAllBtn" type="button" data-i18n="selectAll">Select all</button>
-          </div>
-          <button class="view-menu-item" data-card="fable" id="fableMenuItem">
-            <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="view-menu-label">
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg>
-              <span data-i18n="fableWeekly">Fable 5 weekly</span>
-            </span>
-            <span class="view-menu-pct" id="fableMenuPct">–</span>
-          </button>
-          <button class="view-menu-item" data-card="opus" id="opusMenuItem">
-            <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="view-menu-label">
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-              <span data-i18n="opusWeekly">Opus weekly</span>
-            </span>
-            <span class="view-menu-pct" id="opusMenuPct">–</span>
-          </button>
-          <button class="view-menu-item" data-card="sonnet" id="sonnetMenuItem">
-            <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="view-menu-label">
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span data-i18n="sonnetWeekly">Sonnet weekly</span>
-            </span>
-            <span class="view-menu-pct" id="sonnetMenuPct">–</span>
-          </button>
-          <button class="view-menu-item" data-card="design" id="designMenuItem">
-            <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="view-menu-label">
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              Claude Design
-            </span>
-            <span class="view-menu-pct" id="designMenuPct">–</span>
-          </button>
-          <button class="view-menu-item" data-card="routine" id="routineMenuItem">
-            <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="view-menu-label">
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-              <span data-i18n="routineRuns">Routine runs</span>
-            </span>
-            <span class="view-menu-pct" id="routineMenuCount">–</span>
-          </button>
-          <button class="view-menu-item" data-card="extra" id="extraMenuItem">
-            <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="view-menu-label">
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              <span data-i18n="extraCredits">Extra credits</span>
-            </span>
-            <span class="view-menu-pct" id="extraMenuPct">–</span>
-          </button>
-          </div><!-- /cardsSection -->
-          <div class="view-menu-divider" id="themeDivider" style="display:none"></div>
-          <div class="view-menu-section">
-            <div class="view-menu-head"><span class="view-menu-title" data-i18n="menuDesign">Design</span></div>
-            <div class="layout-options" id="layoutOptions">
-              <button class="layout-option" data-layout="classic" aria-pressed="false">
-                <span class="layout-thumb"><svg viewBox="0 0 38 28" aria-hidden="true"><rect class="to" x="5" y="4" width="28" height="8" rx="2.5" stroke-width="1.3"/><rect class="tr2" x="8" y="9" width="14" height="2" rx="1"/><rect class="to" x="5" y="15" width="28" height="8" rx="2.5" stroke-width="1.3"/><rect class="tr2" x="8" y="20" width="10" height="2" rx="1"/></svg></span>
-                <span class="layout-label"><span class="layout-name" data-i18n="layoutClassic">Classic</span><span class="layout-desc" data-i18n="layoutClassicDesc">Original design</span></span>
-                <span class="layout-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </button>
-              <button class="layout-option" data-layout="hybrid" aria-pressed="false">
-                <span class="layout-thumb"><svg viewBox="0 0 38 28" aria-hidden="true"><circle class="tr" cx="12" cy="9" r="3.4" fill="none" stroke-width="1.6"/><circle class="tr" cx="26" cy="9" r="3.4" fill="none" stroke-width="1.6"/><rect class="tb" x="7" y="17" width="24" height="2.2" rx="1.1"/><rect class="tb" x="7" y="21.5" width="15" height="2.2" rx="1.1"/></svg></span>
-                <span class="layout-label"><span class="layout-name" data-i18n="layoutMixed">Mixed</span><span class="layout-desc" data-i18n="layoutMixedDesc">Rings + list</span></span>
-                <span class="layout-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </button>
-              <button class="layout-option" data-layout="bento" aria-pressed="false">
-                <span class="layout-thumb"><svg viewBox="0 0 38 28" aria-hidden="true"><circle class="tr" cx="12" cy="9" r="3.2" fill="none" stroke-width="1.6"/><circle class="tr" cx="26" cy="9" r="3.2" fill="none" stroke-width="1.6"/><circle class="tr" cx="12" cy="20" r="3.2" fill="none" stroke-width="1.6"/><circle class="tr" cx="26" cy="20" r="3.2" fill="none" stroke-width="1.6"/></svg></span>
-                <span class="layout-label"><span class="layout-name" data-i18n="layoutGrid">Grid</span><span class="layout-desc" data-i18n="layoutGridDesc">Cards with rings</span></span>
-                <span class="layout-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </button>
-              <button class="layout-option" data-layout="list" aria-pressed="false">
-                <span class="layout-thumb"><svg viewBox="0 0 38 28" aria-hidden="true"><rect class="tb" x="7" y="6" width="18" height="2.4" rx="1.2"/><rect class="tr2" x="28" y="5" width="4" height="4" rx="1"/><rect class="tb" x="7" y="13" width="18" height="2.4" rx="1.2"/><rect class="tr2" x="28" y="12" width="4" height="4" rx="1"/><rect class="tb" x="7" y="20" width="14" height="2.4" rx="1.2"/></svg></span>
-                <span class="layout-label"><span class="layout-name" data-i18n="layoutList">List</span><span class="layout-desc" data-i18n="layoutListDesc">Compact rows</span></span>
-                <span class="layout-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              </button>
-            </div>
-            <button class="view-menu-item view-menu-opt" data-opt="spark" id="sparkToggle">
-              <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              <span class="view-menu-label">
-                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-                <span class="view-menu-text">
-                  <span data-i18n="trendLine">Trend line</span>
-                  <span class="view-menu-hint" id="sparkHint" hidden></span>
-                </span>
-              </span>
-            </button>
-            <button class="view-menu-item view-menu-opt" data-opt="pace" id="paceToggle">
-              <span class="view-check"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-              <span class="view-menu-label">
-                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="12" x2="22" y2="12"/><line x1="14" y1="6" x2="14" y2="18"/></svg>
-                <span data-i18n="paceMarker">Pace marker</span>
-              </span>
-            </button>
-          </div>
-          <div class="view-menu-divider"></div>
-          <div class="view-menu-section">
-            <div class="view-menu-head"><span class="view-menu-title" data-i18n="menuTheme">Theme</span></div>
-            <div class="theme-swatches" id="themeSwatches">
-              <button class="theme-swatch" data-theme="clay" title="Clay" aria-label="Clay theme" aria-pressed="false"></button>
-              <button class="theme-swatch" data-theme="slate" title="Slate" aria-label="Slate theme" aria-pressed="false"></button>
-              <button class="theme-swatch" data-theme="violet" title="Violet" aria-label="Violet theme" aria-pressed="false"></button>
-              <button class="theme-swatch" data-theme="midnight" title="Midnight" aria-label="Midnight theme" aria-pressed="false"></button>
-              <button class="theme-swatch" data-theme="paper" title="Paper" aria-label="Paper theme" aria-pressed="false"></button>
-              <button class="theme-swatch" data-theme="cool" title="Cool light" aria-label="Cool light theme" aria-pressed="false"></button>
-            </div>
-          </div>
-        </div>
-      </div>
       <button class="settings-btn" id="settingsBtn" title="Settings and history" data-i18n-title="settingsHistory">
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -417,7 +293,6 @@
     <div class="footer">
       <span class="footer-left">
         <span class="last-updated" id="lastUpdated" aria-live="polite" data-i18n="neverUpdated">Never updated</span>
-        <a class="help-link" href="https://claude-monitor.com/getting-started#troubleshooting" data-i18n="somethingWrong">Something wrong?</a>
       </span>
       <button class="open-link" id="openUsagePage" title="Opens claude.ai in a new tab" data-i18n-title="opensClaudeTab">
         <span id="openUsageLabel" data-i18n="openUsagePage">Open usage page</span>
@@ -459,7 +334,6 @@
       <button class="open-usage-btn" id="emptyBtn" hidden></button>
     </div>
 
-    <p class="no-data-help"><a class="help-link" href="https://claude-monitor.com/getting-started#troubleshooting" data-i18n="somethingWrong">Something wrong?</a></p>
   </div><!-- /noData -->
 
   <!-- Hover readout for the sparklines. Fixed-position, so it never adds height

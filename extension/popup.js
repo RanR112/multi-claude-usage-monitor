@@ -22,7 +22,6 @@ const USAGE_URL = "https://claude.ai/settings/usage";
 const SIGN_IN_URL = "https://claude.ai/login";
 // Free plans have no usage page; the chat is where their limits show up.
 const CHAT_URL = "https://claude.ai/new";
-const HELP_URL = "https://claude-monitor.com/getting-started#troubleshooting";
 
 // Must match FETCH_FAIL_STALE in lib/constants.js.
 const FETCH_FAIL_STALE = 2;
@@ -35,14 +34,7 @@ function labelText(label) {
   return label;
 }
 
-const SUBCARDS = ["fable", "sonnet", "opus", "design"];
-// Per-sub-cap visibility. Tri-state: true = always show, false = always hide,
-// undefined = auto (show only when the API returns data for it this week).
-let cardPrefs = {};
 let lastData = null;
-
-// Optional cards selectable from the View menu (weekly sub-caps + daily routine).
-const OPTIONAL_CARDS = [...SUBCARDS, "routine", "extra"];
 
 // ── DOM refs ──────────────────────────────────────────────────────────────
 
@@ -100,8 +92,6 @@ const sessionSpark = $("sessionSpark");
 const weeklySpark = $("weeklySpark");
 const extraSpark = $("extraSpark");
 const sparkTip = $("sparkTip");
-const sparkToggle = $("sparkToggle");
-const paceToggle = $("paceToggle");
 
 // Fable
 const fableCard = $("fableCard");
@@ -136,27 +126,6 @@ const routineCard = $("routineCard");
 const routinePct = $("routinePct");
 const routineBar = $("routineBar");
 const routineReset = $("routineReset");
-const routineMenuItem = $("routineMenuItem");
-const routineMenuCount = $("routineMenuCount");
-
-// View menu (show/hide optional cards)
-const viewWrap = $("viewWrap");
-const viewBtn = $("viewBtn");
-const viewMenu = $("viewMenu");
-const viewAllBtn = $("viewAllBtn");
-const cardsSection = $("cardsSection");
-const themeDivider = $("themeDivider");
-const themeSwatches = $("themeSwatches");
-const fableMenuItem = $("fableMenuItem");
-const sonnetMenuItem = $("sonnetMenuItem");
-const opusMenuItem = $("opusMenuItem");
-const designMenuItem = $("designMenuItem");
-const fableMenuPct = $("fableMenuPct");
-const sonnetMenuPct = $("sonnetMenuPct");
-const opusMenuPct = $("opusMenuPct");
-const designMenuPct = $("designMenuPct");
-const extraMenuItem = $("extraMenuItem");
-const extraMenuPct = $("extraMenuPct");
 
 // Banners
 const extraBanner = $("extraBanner");
@@ -174,14 +143,13 @@ const fetchFailSubtitle = $("fetchFailSubtitle");
 const retryBtn = $("retryBtn");
 const cardsEl = $("cards");
 
-// Ring gauges (Mixed & Grid layouts) + the layout picker
+// Ring gauges (classic layout)
 const sessionRing = $("sessionRing");
 const sessionRingTxt = $("sessionRingTxt");
 const weeklyRing = $("weeklyRing");
 const weeklyRingTxt = $("weeklyRingTxt");
 const routineRing = $("routineRing");
 const routineRingTxt = $("routineRingTxt");
-const layoutOptions = $("layoutOptions");
 
 // ── Colour helpers ────────────────────────────────────────────────────────
 
@@ -209,84 +177,6 @@ function setRing(valEl, txtEl, pct, label) {
     valEl.classList.toggle(c, c === colorClass(pct)),
   );
   if (txtEl) txtEl.textContent = label;
-}
-
-// ── Theme ───────────────────────────────────────────────────────────────────
-
-const THEMES = ["clay", "slate", "violet", "midnight", "paper", "cool"];
-
-function applyTheme(theme) {
-  const th = THEMES.includes(theme) ? theme : "clay";
-  document.documentElement.setAttribute("data-theme", th);
-  themeSwatches?.querySelectorAll(".theme-swatch").forEach((sw) => {
-    const on = sw.dataset.theme === th;
-    sw.classList.toggle("active", on);
-    sw.setAttribute("aria-pressed", on ? "true" : "false");
-  });
-}
-
-function setTheme(theme) {
-  const th = THEMES.includes(theme) ? theme : "clay";
-  applyTheme(th);
-  chrome.storage.local.set({ theme: th });
-  mirrorTheme(th);
-}
-
-// chrome.storage is async, so the first paint would flash the default Clay
-// theme before the saved one applies. Mirror the choice in localStorage and
-// apply it synchronously at startup; chrome.storage stays the source of truth.
-function mirrorTheme(th) {
-  try {
-    localStorage.setItem("theme", th);
-  } catch {
-    /* e.g. private mode */
-  }
-}
-
-function readThemeMirror() {
-  try {
-    return localStorage.getItem("theme");
-  } catch {
-    return null;
-  }
-}
-
-// ── Layout (Mixed / Grid / List; selectable from the View menu) ───────────────
-
-const LAYOUTS = ["classic", "hybrid", "bento", "list"];
-
-function applyLayout(layout) {
-  const l = LAYOUTS.includes(layout) ? layout : "classic";
-  document.documentElement.setAttribute("data-layout", l);
-  layoutOptions?.querySelectorAll(".layout-option").forEach((opt) => {
-    opt.setAttribute(
-      "aria-pressed",
-      opt.dataset.layout === l ? "true" : "false",
-    );
-  });
-}
-
-function setLayout(layout) {
-  const l = LAYOUTS.includes(layout) ? layout : "classic";
-  applyLayout(l);
-  chrome.storage.local.set({ layout: l });
-  mirrorLayout(l);
-}
-
-function mirrorLayout(l) {
-  try {
-    localStorage.setItem("layout", l);
-  } catch {
-    /* e.g. private mode */
-  }
-}
-
-function readLayoutMirror() {
-  try {
-    return localStorage.getItem("layout");
-  } catch {
-    return null;
-  }
 }
 
 // ── Render ────────────────────────────────────────────────────────────────
@@ -464,7 +354,7 @@ function render(data) {
   // ── Pace forecast and messages left ─────────────────────────────────
   renderPace(data);
 
-  // ── Weekly sub-caps (always selectable from the filter menu) ─────────
+  // ── Weekly sub-caps (shown only when the API returns data) ───────────
   renderSubCard("fable", fable, fableCard, fablePct, fableBar, fableReset, weekly?.resetTime);
   renderSubCard("sonnet", sonnet, sonnetCard, sonnetPct, sonnetBar, sonnetReset, weekly?.resetTime);
   renderSubCard("opus", opus, opusCard, opusPct, opusBar, opusReset, weekly?.resetTime);
@@ -482,7 +372,7 @@ function render(data) {
   renderRoutineCard(routine);
 
   // ── Usage credits (mirrors claude.ai /usage) ─────────────────────────
-  if (extraOffered(extra) && cardVisible("extra", true)) {
+  if (extraOffered(extra)) {
     extraBanner.style.display = "flex";
     extraUsed.textContent = formatCredits(extra.usedCredits, extra.currency);
     extraCap.textContent = formatCredits(extra.monthlyLimit, extra.currency);
@@ -533,9 +423,6 @@ function render(data) {
   // ── Timestamp ────────────────────────────────────────────────────────
   clearRefreshError();
   lastUpdated.textContent = formatTimestamp(ts);
-
-  // ── Optional-cards menu ───────────────────────────────────────────────
-  renderViewMenu(data);
 }
 
 // ── Pace forecast and messages left ─────────────────────────────────────────
@@ -613,9 +500,6 @@ const PACE_AHEAD_FROM = 25; // % of the window gone
 const PACE_RING_INNER = 15.5; // ring stroke spans r 17 to 21 (r 19, width 4)
 const PACE_RING_OUTER = 22; // the viewBox edge
 
-// On by default, like the trend line.
-let showPaceMarker = true;
-
 function evenPace(resetTime, spanMs) {
   const reset = Number(resetTime);
   const now = Date.now();
@@ -644,7 +528,6 @@ function paceStanding(bucket, spanMs) {
 function paceLine(win, bucket, spanMs, weekly) {
   const forecast = forecastText(win, bucket);
   if (forecast) return { text: forecast, ahead: false };
-  if (!showPaceMarker) return null;
   const s = paceStanding(bucket, spanMs);
   if (!s?.ahead || (!weekly && s.pct - s.even < PACE_AHEAD_POINTS)) return null;
   return { text: msg("paceAhead", s.by), ahead: true };
@@ -658,7 +541,7 @@ function paceTitle(s) {
 }
 
 function setPaceMark(tickEl, ringTickEl, standing) {
-  const on = showPaceMarker && standing !== null;
+  const on = standing !== null;
   const even = standing?.even;
   const title = paceTitle(standing);
   if (tickEl) {
@@ -696,17 +579,6 @@ function setPaceMark(tickEl, ringTickEl, standing) {
   if (pctEl) pctEl.title = title;
 }
 
-function renderPaceToggle() {
-  paceToggle?.classList.toggle("on", showPaceMarker);
-}
-
-function togglePaceMarker() {
-  showPaceMarker = !showPaceMarker;
-  chrome.storage.local.set({ showPaceMarker });
-  renderPaceToggle();
-  if (lastData) renderPace(lastData);
-}
-
 // ── Sparklines ───────────────────────────────────────────────────────────────
 // Drawn from the local history series the background worker writes. The number
 // says where you are; the curve says how you got there.
@@ -733,26 +605,13 @@ let historySeries = [];
 // Samples before this belong to another org or account (set by the worker on
 // a switch); they stay stored but are never drawn.
 let historyCutAt = 0;
-// On by default: the curve is the reason the history is collected at all.
-let showSparkline = true;
 
 for (const el of [sessionSpark, weeklySpark, extraSpark]) bindSparkHover(el);
 
 function renderSparklines(data) {
-  const hint = $("sparkHint");
-  if (!showSparkline) {
-    for (const el of [sessionSpark, weeklySpark, extraSpark]) {
-      if (el) {
-        el.style.display = "none";
-        sparkMeta.delete(el);
-      }
-    }
-    if (hint) hint.hidden = true;
-    return;
-  }
   const now = Date.now();
   const sessionFrom = windowStart(data?.session?.resetTime, SPARK_SESSION_SPAN);
-  const sessionState = renderSpark(
+  renderSpark(
     sessionSpark,
     seriesFor(sessionFrom, (s) => s.buckets?.session?.pct),
     // The API reports whole percentages, so light use reads 0 for a long while.
@@ -769,7 +628,7 @@ function renderSparklines(data) {
     },
   );
   const weeklyFrom = windowStart(data?.weekly?.resetTime, SPARK_WEEKLY_SPAN);
-  const weeklyState = renderSpark(
+  renderSpark(
     weeklySpark,
     seriesFor(weeklyFrom, (s) => s.buckets?.weekly?.pct),
     {
@@ -799,19 +658,6 @@ function renderSparklines(data) {
       to: now,
     },
   );
-  // A curve missing because its history starts late (renderSpark 'waiting'):
-  // the menu says which, or just why when both are.
-  const waiting = [
-    [sessionState, "sparkSession"],
-    [weeklyState, "sparkWeekly"],
-  ].filter(([s]) => s === "waiting");
-  if (hint) {
-    hint.hidden = !waiting.length;
-    hint.textContent =
-      waiting.length === 1
-        ? msg("trendWaitingFor", msg(waiting[0][1]))
-        : msg("trendWaiting");
-  }
 }
 
 // Start of the live reset window, so the curve never crosses a reset: that would
@@ -1005,19 +851,6 @@ function splitOnGaps(points, gapMs) {
   return segments;
 }
 
-function renderSparkToggle() {
-  sparkToggle?.classList.toggle("on", showSparkline);
-}
-
-function toggleSparkline() {
-  showSparkline = !showSparkline;
-  chrome.storage.local.set({ showSparkline });
-  renderSparkToggle();
-  // Not guarded on lastData: hiding the curves needs no usage data, and the
-  // series itself is enough to draw them back.
-  renderSparklines(lastData);
-}
-
 function pctText(value) {
   return `${Math.round(value)}%`;
 }
@@ -1046,16 +879,10 @@ function subcapOffered(_key, hasData) {
   return hasData;
 }
 
-// Tri-state visibility: explicit pref wins, otherwise show only when there's data.
-function cardVisible(key, hasData) {
-  const pref = cardPrefs[key];
-  return pref === true ? true : pref === false ? false : hasData;
-}
-
 function renderSubCard(key, bucket, cardEl, pctEl, barEl, resetEl, weeklyResetTime) {
   const pct = bucket?.percentage ?? null;
   const hasData = pct !== null;
-  if (!subcapOffered(key, hasData) || !cardVisible(key, hasData)) {
+  if (!subcapOffered(key, hasData)) {
     cardEl.style.display = "none";
     return;
   }
@@ -1097,8 +924,7 @@ function extraOffered(extra) {
 // Count-based (`used / limit`), not a percentage. The API returns no reset
 // timestamp, so the reset is labelled generically.
 function renderRoutineCard(routine) {
-  const offered = routineOffered(routine);
-  if (!offered || !cardVisible("routine", offered)) {
+  if (!routineOffered(routine)) {
     routineCard.style.display = "none";
     return;
   }
@@ -1113,137 +939,6 @@ function renderRoutineCard(routine) {
   setRing(routineRing, routineRingTxt, pct, `${used}`);
   routineReset.textContent = msg("resetsDaily");
   routineCard.title = msg("resetsDaily");
-}
-
-// ── Optional-cards menu ─────────────────────────────────────────────────────
-
-function renderViewMenu(data) {
-  // Only sub-caps the plan offers (or that already have data) are listed.
-  const offered = {
-    fable: subcapOffered("fable", (data?.fable?.percentage ?? null) !== null),
-    opus: subcapOffered("opus", (data?.opus?.percentage ?? null) !== null),
-    sonnet: subcapOffered("sonnet", (data?.sonnet?.percentage ?? null) !== null),
-    design: subcapOffered("design", (data?.design?.percentage ?? null) !== null),
-  };
-  const routineOff = routineOffered(data?.routine);
-  const extraOff = extraOffered(data?.extra);
-  const anyOffered =
-    offered.fable ||
-    offered.opus ||
-    offered.sonnet ||
-    offered.design ||
-    routineOff ||
-    extraOff;
-  // The options menu is always available (it hosts the theme picker); only the
-  // card-toggle section follows the plan's sub-caps.
-  if (cardsSection) cardsSection.style.display = anyOffered ? "block" : "none";
-  if (themeDivider) themeDivider.style.display = anyOffered ? "block" : "none";
-
-  updateMenuItem("fable", offered.fable, data?.fable?.percentage, fableMenuItem, fableMenuPct);
-  updateMenuItem("opus", offered.opus, data?.opus?.percentage, opusMenuItem, opusMenuPct);
-  updateMenuItem("sonnet", offered.sonnet, data?.sonnet?.percentage, sonnetMenuItem, sonnetMenuPct);
-  updateMenuItem("design", offered.design, data?.design?.percentage, designMenuItem, designMenuPct);
-  updateRoutineMenuItem(routineOff, data?.routine);
-  const extraPctVal = extraOff
-    ? Number.isFinite(data.extra.utilization)
-      ? data.extra.utilization
-      : (data.extra.usedCredits / data.extra.monthlyLimit) * 100
-    : null;
-  updateMenuItem("extra", extraOff, extraPctVal, extraMenuItem, extraMenuPct);
-
-  if (viewAllBtn) {
-    const keys = OPTIONAL_CARDS.filter((k) =>
-      k === "routine" ? routineOff : k === "extra" ? extraOff : offered[k],
-    );
-    const allShown =
-      keys.length > 0 &&
-      keys.every((k) =>
-        cardVisible(
-          k,
-          k === "routine"
-            ? true
-            : k === "extra"
-              ? extraOff
-              : (data?.[k]?.percentage ?? null) !== null,
-        ),
-      );
-    viewAllBtn.textContent = allShown ? msg("deselectAll") : msg("selectAll");
-  }
-}
-
-function updateMenuItem(key, offered, pct, itemEl, pctEl) {
-  if (!itemEl) return;
-  itemEl.style.display = offered ? "flex" : "none";
-  if (!offered) return;
-  const hasData = (pct ?? null) !== null;
-  itemEl.classList.toggle("on", cardVisible(key, hasData));
-  // Dim when nothing was used this week (no data, or a 0% reading) so an idle
-  // sub-cap doesn't read as bold next to active ones.
-  itemEl.classList.toggle("no-usage", !hasData || Math.round(pct) === 0);
-  if (pctEl) pctEl.textContent = hasData ? `${Math.round(pct)}%` : "–";
-}
-
-// Routine has no percentage, just a used / limit count.
-function updateRoutineMenuItem(offered, routine) {
-  if (!routineMenuItem) return;
-  routineMenuItem.style.display = offered ? "flex" : "none";
-  if (!offered) return;
-  routineMenuItem.classList.toggle("on", cardVisible("routine", true));
-  const used = Math.max(0, Number(routine?.used) || 0);
-  const limit = Number(routine?.limit) || 0;
-  routineMenuItem.classList.toggle("no-usage", used === 0);
-  if (routineMenuCount) routineMenuCount.textContent = `${used} / ${limit}`;
-}
-
-function toggleCard(key) {
-  if (!OPTIONAL_CARDS.includes(key)) return;
-  const hasData =
-    key === "routine"
-      ? routineOffered(lastData?.routine)
-      : key === "extra"
-        ? extraOffered(lastData?.extra)
-        : (lastData?.[key]?.percentage ?? null) !== null;
-  // Flip current effective visibility into an explicit, persisted preference.
-  cardPrefs[key] = !cardVisible(key, hasData);
-  chrome.storage.local.set({ cardPrefs });
-  if (lastData) render(lastData);
-}
-
-function toggleAllCards() {
-  const keys = OPTIONAL_CARDS.filter((k) => {
-    if (k === "routine") return routineOffered(lastData?.routine);
-    if (k === "extra") return extraOffered(lastData?.extra);
-    const pct = lastData ? (lastData[k]?.percentage ?? null) : null;
-    return subcapOffered(k, pct !== null);
-  });
-  const allShown =
-    keys.length > 0 &&
-    keys.every((k) => {
-      if (k === "routine") return cardVisible("routine", true);
-      if (k === "extra") return cardVisible("extra", extraOffered(lastData?.extra));
-      const pct = lastData ? (lastData[k]?.percentage ?? null) : null;
-      return cardVisible(k, pct !== null);
-    });
-  const next = !allShown;
-  keys.forEach((k) => {
-    cardPrefs[k] = next;
-  });
-  chrome.storage.local.set({ cardPrefs });
-  if (lastData) render(lastData);
-}
-
-function openViewMenu() {
-  if (!viewMenu) return;
-  viewMenu.hidden = false;
-  viewBtn?.classList.add("active");
-  viewBtn?.setAttribute("aria-expanded", "true");
-}
-
-function closeViewMenu() {
-  if (!viewMenu) return;
-  viewMenu.hidden = true;
-  viewBtn?.classList.remove("active");
-  viewBtn?.setAttribute("aria-expanded", "false");
 }
 
 // ── Stale-data banners (signed out, or refreshes failing) ─────────────────
@@ -1350,17 +1045,12 @@ const STORED_KEYS = [
   "refreshInterval",
   "authBackoff",
   "fetchFailures",
-  "cardPrefs",
   "claudePlan",
   "claudeOrgs",
   "claudeOrgId",
   "lastRefresh",
-  "theme",
-  "layout",
   "usageHistory",
   "historyCutAt",
-  "showSparkline",
-  "showPaceMarker",
   "forecast",
   "msgLeft",
   "pageBar",
@@ -1376,21 +1066,10 @@ async function loadData() {
   const s = await chrome.storage.local.get(STORED_KEYS);
   historySeries = Array.isArray(s.usageHistory) ? s.usageHistory : [];
   historyCutAt = Number(s.historyCutAt) || 0;
-  showSparkline = s.showSparkline !== false; // absent means on
-  showPaceMarker = s.showPaceMarker !== false;
   forecastState = s.forecast || null;
   msgLeftState = s.msgLeft || null;
   lastRefreshState = s.lastRefresh || null;
   authBackoffState = s.authBackoff || null;
-  renderSparkToggle();
-  renderPaceToggle();
-  applyTheme(s.theme);
-  if (s.theme) mirrorTheme(s.theme);
-  applyLayout(s.layout);
-  if (s.layout) mirrorLayout(s.layout);
-  if (s.cardPrefs && typeof s.cardPrefs === "object") {
-    cardPrefs = { ...s.cardPrefs };
-  }
   applyPlan(s.claudePlan);
   applyOrgs(s.claudeOrgs, s.claudeOrgId);
   refreshPageBarState();
@@ -1534,64 +1213,6 @@ orgSelect?.addEventListener("change", () => {
   });
 });
 
-viewBtn?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (viewMenu?.hidden) openViewMenu();
-  else closeViewMenu();
-});
-
-viewMenu?.addEventListener("click", (e) => {
-  // Display options carry data-opt and are not cards: "Deselect all" must not
-  // sweep them, and they have no percentage to show.
-  const opt = e.target.closest("[data-opt]");
-  if (opt) {
-    e.stopPropagation();
-    if (opt.dataset.opt === "spark") toggleSparkline();
-    if (opt.dataset.opt === "pace") togglePaceMarker();
-    // What these change sits under the open menu: closing it lets the click
-    // show its effect.
-    closeViewMenu();
-    viewBtn?.focus();
-    return;
-  }
-  const item = e.target.closest(".view-menu-item");
-  if (!item) return;
-  e.stopPropagation();
-  toggleCard(item.dataset.card);
-});
-
-viewAllBtn?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  toggleAllCards();
-});
-
-themeSwatches?.addEventListener("click", (e) => {
-  const sw = e.target.closest(".theme-swatch");
-  if (!sw) return;
-  e.stopPropagation();
-  setTheme(sw.dataset.theme);
-});
-
-layoutOptions?.addEventListener("click", (e) => {
-  const opt = e.target.closest(".layout-option");
-  if (!opt) return;
-  e.stopPropagation();
-  setLayout(opt.dataset.layout);
-});
-
-document.addEventListener("click", (e) => {
-  if (viewMenu && !viewMenu.hidden && viewWrap && !viewWrap.contains(e.target)) {
-    closeViewMenu();
-  }
-});
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && viewMenu && !viewMenu.hidden) {
-    closeViewMenu();
-    viewBtn?.focus();
-  }
-});
-
 function openTab(url) {
   chrome.tabs.create({ url, active: true });
   window.close();
@@ -1606,15 +1227,6 @@ signInBtn?.addEventListener("click", () => openTab(SIGN_IN_URL));
 emptyBtn?.addEventListener("click", () => {
   if (emptyBtn.dataset.action === "sign-in") openTab(SIGN_IN_URL);
   else triggerRefresh("manual");
-});
-
-// "Something wrong?" in the footer and in every empty state.
-document.querySelectorAll(".help-link").forEach((link) => {
-  link.href = HELP_URL;
-  link.addEventListener("click", (e) => {
-    e.preventDefault();
-    openTab(HELP_URL);
-  });
 });
 
 settingsBtn?.addEventListener("click", () => {
@@ -1694,24 +1306,6 @@ chrome.storage.onChanged.addListener((changes) => {
     // Also with no data yet: the plan decides which empty state is shown.
     render(lastData);
   }
-  if (changes.theme) {
-    applyTheme(changes.theme.newValue);
-    if (changes.theme.newValue) mirrorTheme(changes.theme.newValue);
-  }
-  if (changes.layout) {
-    applyLayout(changes.layout.newValue);
-    if (changes.layout.newValue) mirrorLayout(changes.layout.newValue);
-  }
-  if (changes.showSparkline) {
-    showSparkline = changes.showSparkline.newValue !== false;
-    renderSparkToggle();
-    renderSparklines(lastData);
-  }
-  if (changes.showPaceMarker) {
-    showPaceMarker = changes.showPaceMarker.newValue !== false;
-    renderPaceToggle();
-    if (lastData) renderPace(lastData);
-  }
 });
 
 // ── Init ──────────────────────────────────────────────────────────────────
@@ -1727,15 +1321,10 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
     el.setAttribute("aria-label", msg(el.dataset.i18nAria));
   });
-  document.querySelectorAll(".theme-swatch").forEach((sw) => {
-    sw.setAttribute("aria-label", msg("themeAria", sw.title));
-  });
   document.querySelectorAll("#intervalSelect option").forEach((opt) => {
     opt.textContent = msg("intervalOpt", opt.value);
   });
 }
 
 applyI18n();
-applyTheme(readThemeMirror()); // sync, pre-storage: avoids the theme flash
-applyLayout(readLayoutMirror()); // same, for the layout
 loadData();

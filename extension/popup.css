@@ -1,8 +1,10 @@
 /* ─── Claude Usage Monitor: Popup UI ───────────────────────────────────────
-   Warm-dark "Anthropic-honest" theme: warm near-black surfaces, clay accent
-   (the real Anthropic signature, not the generic AI-purple), semantic
-   green/amber/red reserved for usage state. */
+   Fixed classic layout, orange theme (the original clay palette): warm
+   near-black surfaces, orange accent, semantic green/amber/red reserved for
+   usage state. There is no theme or layout picker. */
 
+/* The fixed orange theme uses these values; the popup never sets another
+   data-theme. The old theme overrides below are kept as inert fallbacks. */
 :root {
   /* Warm near-black surfaces (low chroma toward orange) */
   --bg-0:      #15110e;  /* body */
@@ -121,7 +123,6 @@ body {
   width: 26px;
   height: 26px;
   flex-shrink: 0;
-  background: var(--accent);
   border-radius: 7px;
   display: flex;
   align-items: center;
@@ -129,7 +130,12 @@ body {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
-.logo svg { width: 16px; height: 16px; }
+.logo img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+}
 
 .title-block {
   display: flex;
@@ -790,15 +796,6 @@ body {
 
 .last-updated.error { color: var(--red); }
 
-.help-link {
-  font-size: 10.5px;
-  color: var(--text-dim);
-  text-decoration: none;
-  align-self: flex-start;
-}
-
-.help-link:hover { color: var(--accent-bright); text-decoration: underline; }
-
 .open-link {
   font-size: 11px;
   color: var(--accent-bright);
@@ -865,15 +862,6 @@ body {
 
 .no-data p[hidden],
 .open-usage-btn[hidden] { display: none; }
-
-/* "Something wrong?" under every empty state. */
-.no-data-help {
-  margin-top: -14px;
-  padding: 0 20px 18px;
-  text-align: center;
-}
-
-.no-data-help .help-link { font-size: 11px; }
 
 /* ── Reduced motion ──────────────────────────────────────────────────────── */
 

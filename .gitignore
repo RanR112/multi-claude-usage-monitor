@@ -1,3 +1,5 @@
 vendor/
 docs/
 bridge/target/
+extension/tests/tmp/
+installer/output/

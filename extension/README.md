@@ -1,10 +1,10 @@
 # Claude Usage Monitor (extension)
 
 A clean MV3 rebuild of the browser extension in `vendor/claude-monitor-browser-extension/`.
-It keeps the old extension's usage metrics and UI (six themes, four layouts,
-sparklines, pace marker, forecasts, messages-left estimate, notifications,
-history export) and adds one local integration: a profile ID for the Rust
-native-messaging bridge that feeds the Windows widget.
+It keeps the old extension's usage metrics (sparklines, pace marker, forecasts,
+messages-left estimate, notifications, history export) with one fixed UI:
+classic layout, orange theme. It adds one local integration: a profile ID for
+the Rust native-messaging bridge that feeds the Windows widget.
 
 No dependencies, no framework, no build step. Load it unpacked.
 
@@ -29,8 +29,9 @@ No dependencies, no framework, no build step. Load it unpacked.
 | `lib/notify.js` | Threshold alerts and reset alarms. |
 | `lib/pagescripts.js` | Registers/unregisters the optional claude.ai content scripts. |
 | `lib/native.js` | Sends one snapshot to the native bridge, with `chromeEmail`. |
-| `popup.html` / `popup.css` / `popup.js` | The popup: cards, themes, layouts, sparklines, pace, view menu. |
+| `popup.html` / `popup.css` / `popup.js` | The popup: classic layout, orange theme, cards, sparklines, pace. |
 | `options.html` / `options.js` | Notifications, on-page bar, bridge profile, history/export. |
+| `welcome.html` / `welcome.js` | First-install page: bridge profile ID, default `account-1`. |
 | `page/stream.js` | MAIN-world reader for limits attached to claude.ai replies. |
 | `page/bar.js` | Optional on-page usage strip / floating pill. |
 | `icons/` | 16/32/48/128 px icons. |
@@ -82,14 +83,14 @@ The bridge validates the frame, writes
 
 1. Build the bridge (already built in this repo):
    `cargo build --release --manifest-path bridge/Cargo.toml`
-2. Copy `native-host/com.randy.claude_usage_bridge.json` somewhere permanent
-   and replace `REPLACE_WITH_EXTENSION_ID` with the ID from
-   `chrome://extensions`.
+2. Copy `native-host/com.claude_usage_bridge.json` somewhere permanent and
+   make sure `allowed_origins` contains the ID from `chrome://extensions`
+   (`chrome-extension://<id>/`).
 3. Register it for the current user (PowerShell):
 
 ```powershell
-$manifest = "C:\path\to\com.randy.claude_usage_bridge.json"
-$key = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.randy.claude_usage_bridge"
+$manifest = "C:\path\to\com.claude_usage_bridge.json"
+$key = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.claude_usage_bridge"
 New-Item -Path $key -Force | Out-Null
 Set-ItemProperty -Path $key -Name "(Default)" -Value $manifest
 ```
@@ -137,8 +138,10 @@ outside this extension.
 5. Enable the on-page bar: open `https://claude.ai`, the strip appears above
    the composer. Send a message on the Free plan; the popup fills in after the
    reply.
-6. Switch theme/layout and toggle the trend line/pace marker; reopen the popup
-   to confirm persistence.
+6. On first install, the welcome tab opens with Profile ID `account-1`; save it
+   or change it to `account-2`/`account-3`. The popup itself has no theme,
+   layout, trend-line or pace-marker controls: classic/orange and both features
+   are always on.
 7. History: wait for a second sample, export JSON/CSV, clear history.
 8. Bridge: set Profile ID to `account-1`, trigger a refresh, then check
    `%LOCALAPPDATA%\Claude Usage Monitor\account-1.json`.

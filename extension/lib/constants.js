@@ -22,7 +22,7 @@ export const EXTRAS_TTL_MS = 30 * 60 * 1000;
 export const EXTRAS_FORCED_GAP_MS = 60 * 1000;
 export const AUTO_REFRESH_GAP_MS = 60 * 1000;
 
-export const NATIVE_HOST_NAME = "com.randy.claude_usage_bridge";
+export const NATIVE_HOST_NAME = "com.claude_usage_bridge";
 export const DEFAULT_PROFILE_ID = "account-1";
 
 export const CLAUDE_PAGES = "https://claude.ai/*";

@@ -59,10 +59,16 @@ import {
 
 // ── Lifecycle ──────────────────────────────────────────────────────────────
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
     setupAlarm();
     refreshUsage();
     syncPageScripts();
+
+    // First unpacked load: one small setup page, mainly the bridge profile ID.
+    // Updates keep the saved choice and do not reopen it.
+    if (details.reason === "install") {
+        chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+    }
 });
 
 chrome.runtime.onStartup.addListener(() => {

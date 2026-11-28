@@ -130,7 +130,6 @@
     'forecast',
     'msgLeft',
     'notifSettings',
-    'showPaceMarker',
   ];
 
   let loaded = false;
@@ -146,7 +145,8 @@
         enabled: s.pageBar?.enabled !== false,
         forecast: s.forecast || null,
         msgLeft: s.msgLeft || null,
-        paceMarker: s.showPaceMarker !== false,
+        // Pace is always on now; the popup no longer exposes a toggle.
+        paceMarker: true,
       };
       if (!loaded) {
         // Nothing to show yet, or the login failed last time: ask for a reading
@@ -536,7 +536,7 @@
     .tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
     .pct { font-weight: 600; font-variant-numeric: tabular-nums; }
     .brand { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--dim); border-radius: 4px; }
-    .brand svg { display: block; width: 16px; height: 16px; flex: none; }
+    .brand img { display: block; width: 16px; height: 16px; flex: none; object-fit: contain;}
     .brand:hover .brand-name { color: var(--text); }
     .bar.tight .clock { display: none; }
     .close {
@@ -581,19 +581,11 @@
     node.setAttribute('role', 'button');
     node.setAttribute('tabindex', '0');
     node.setAttribute('aria-label', msg('barBrandTitle'));
-    const icon = svg('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' });
-    icon.append(
-      svg('rect', { width: 20, height: 20, rx: 5, fill: '#D67A57' }),
-      svg('polyline', {
-        points: '2,10 5,10 7.5,5 10,15 12.5,7 15,10 18,10',
-        transform: 'translate(2.5 2.5) scale(0.75)',
-        fill: 'none',
-        stroke: 'white',
-        'stroke-width': 2.6,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      }),
-    );
+    const icon = el('img', 'brand-icon');
+    icon.src = chrome.runtime.getURL('icons/icon16.png');
+    icon.alt = '';
+    icon.setAttribute('aria-hidden', 'true');
+
     node.append(icon);
     if (!compact) node.append(el('span', 'brand-name', 'Claude Monitor'));
     const open = () => send({ type: 'OPEN_DETAILS' });

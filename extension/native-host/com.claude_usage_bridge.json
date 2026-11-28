@@ -1,5 +1,5 @@
 {
-  "name": "com.randy.claude_usage_bridge",
+  "name": "com.claude_usage_bridge",
   "description": "Local Claude usage bridge for the Windows widget",
   "path": "C:\\Coding\\Claude Usage Monitor\\bridge\\target\\release\\claude-usage-bridge.exe",
   "type": "stdio",
