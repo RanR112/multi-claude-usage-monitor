@@ -3,7 +3,8 @@
    and semantic colour reserved for real usage state. Both the popup and the
    settings page consume these tokens so the two surfaces read as one product. */
 
-:root {
+/* Gelap manual */
+:root[data-theme] {
   color-scheme: light;
 
   /* Surfaces */
@@ -21,10 +22,11 @@
   --rule-strong:  #b8b8b1;
 
   /* Primary accent */
-  --navy:         #b9552a;   /* oranye pekat, lebih cerah dari sebelumnya */
-  --navy-2:       #cf6a3d;   /* oranye menengah */
-  --accent:       #E17B4F;   /* oranye utama */
-  --accent-soft:  #fbece4;   /* oranye muda untuk latar lembut */
+  --navy:         #b9552a;
+  --navy-2:       #cf6a3d;
+  --accent:       #E17B4F;
+  --accent-soft:  #fbece4;
+  --link:         var(--navy);   /* warna link, dipisah agar bisa dibuat lebih terang di dark mode */
 
   /* Semantic usage state (data, never decoration) */
   --green:        #1c7a4a;
@@ -33,6 +35,7 @@
   --green-soft:   #e9f3ed;
   --amber-soft:   #f8f0df;
   --red-soft:     #faeceb;
+  --red-border:   #e2b7b3;
 
   /* On the weekly band */
   --on-dark:        #ffffff;
@@ -52,6 +55,62 @@
 
   --radius: 2px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ─── Dark mode ─────────────────────────────────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='dark']) {
+    color-scheme: dark;
+
+  /* Surfaces */
+  --paper:        #17191C;
+  --surface:      #202327;
+  --surface-2:    #292D32;
+  --track:        #363B41;
+  --track-line:   rgba(255, 255, 255, 0.12);
+
+  /* Ink */
+  --ink:          #F0EFEC;
+  --ink-2:        #B0B5BB;
+  --ink-3:        #858C94;
+  --rule:         #383D43;
+  --rule-strong:  #50565E;
+
+  /* Primary accent */
+  --navy:         #d3683a;
+  --navy-2:       #db774d;
+  --accent:       #E17B4F;
+  --accent-soft:  #382820;
+  --link:         #EE916A;
+
+  /* Semantic usage state (data, never decoration) */
+  --green:        #62CF98;
+  --amber:        #EFB95C;
+  --red:          #F18D84;
+  --green-soft:   #20382D;
+  --amber-soft:   #3A3020;
+  --red-soft:     #3D2625;
+  --red-border:   #75413D;
+
+  /* On the weekly band */
+  --on-dark:        #FFFFFF;
+  --on-dark-2:      #FDE6DA;
+  --on-dark-3:      #F6C9B3;
+  --green-on-dark:  #62CF98;
+  --amber-on-dark:  #EFB95C;
+  --red-on-dark:    #F18D84;
+
+  /* Type */
+  --font-display: "Segoe UI Variable Display", "Segoe UI", -apple-system,
+                  BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-sans:    "Segoe UI Variable Text", "Segoe UI", -apple-system,
+                  BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono:    "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono",
+                  monospace;
+
+  --radius: 2px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
 }
 
 *,
@@ -136,7 +195,7 @@ a {
   display: grid;
   place-items: center;
   border-radius: var(--radius);
-  background: var(--navy);
+  /* background: var(--navy); */
   color: #ffffff;
 }
 
@@ -219,13 +278,17 @@ a {
 
 .btn-danger {
   background: transparent;
-  border-color: #e2b7b3;
+  border-color: var(--red-border);
   color: var(--red);
 }
 
 .btn-danger:hover {
   background: var(--red-soft);
   border-color: var(--red);
+}
+
+a {
+  color: var(--link);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -238,3 +301,9 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* Hanya satu ikon tema yang tampil sesuai pilihan */
+.theme-icon { display: none; }
+html[data-theme-pref="auto"]  .theme-icon-auto  { display: block; }
+html[data-theme-pref="light"] .theme-icon-light { display: block; }
+html[data-theme-pref="dark"]  .theme-icon-dark  { display: block; }

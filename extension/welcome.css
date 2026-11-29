@@ -1,0 +1,100 @@
+body {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: var(--paper);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.card {
+    width: min(100%, 420px);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 24px;
+}
+
+.card .brand {
+    margin-bottom: 20px;
+}
+
+h1 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin-bottom: 6px;
+}
+
+.intro {
+    margin-bottom: 20px;
+    color: var(--ink-2);
+}
+
+label {
+    display: block;
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+}
+
+input {
+    width: 100%;
+    padding: 9px 11px;
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.15s var(--ease);
+}
+
+input:hover {
+    border-color: var(--ink);
+}
+
+input:focus {
+    border-color: var(--accent);
+}
+
+input.invalid {
+    border-color: var(--red);
+    background: var(--red-soft);
+}
+
+.hint {
+    margin: 8px 0 20px;
+    font-size: 12px;
+    color: var(--ink-3);
+}
+
+.card .btn-primary {
+    width: 100%;
+    min-height: 38px;
+    font-size: 13px;
+}
+
+#status {
+    min-height: 20px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--ink-3);
+}
+
+#status.ok {
+    color: var(--green);
+}
+
+#status.error {
+    color: var(--red);
+}

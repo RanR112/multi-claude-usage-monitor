@@ -1,375 +1,788 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Claude Monitor</title>
-  <link rel="stylesheet" href="theme.css" />
-  <link rel="stylesheet" href="popup.css" />
-</head>
-<body>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Claude Monitor</title>
+        <script src="theme.js"></script>
+        <link rel="stylesheet" href="theme.css" />
+        <link rel="stylesheet" href="popup.css" />
+    </head>
+    <body>
+        <!-- ── Masthead ──────────────────────────────────────────────────────── -->
+        <header class="masthead">
+            <div class="masthead-top">
+                <div class="brand">
+                    <span class="brand-mark" aria-hidden="true">
+                        <div class="logo">
+                            <img src="./icons/icon32.png" alt="Logo" />
+                        </div>
+                    </span>
+                    <span class="brand-copy">
+                        <span class="brand-name">CLAUDE MONITOR</span>
+                        <span class="brand-sub">USAGE ANALYTICS</span>
+                    </span>
+                </div>
 
-  <!-- ── Masthead ──────────────────────────────────────────────────────── -->
-  <header class="masthead">
-    <div class="masthead-top">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M2 12V7M6 12V3M10 12V9M14 12V5" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="square"/>
-          </svg>
-        </span>
-        <span class="brand-copy">
-          <span class="brand-name">CLAUDE MONITOR</span>
-          <span class="brand-sub">USAGE ANALYTICS</span>
-        </span>
-      </div>
-
-      <div class="masthead-actions">
-        <div class="interval-control">
-          <span class="interval-label" data-i18n="auto">Auto</span>
-          <select class="interval-select" id="intervalSelect" title="Auto-refresh interval"
-                  data-i18n-title="intervalTitle" data-i18n-aria="intervalTitle">
-            <option value="2">2m</option>
-            <option value="5">5m</option>
-            <option value="10">10m</option>
-            <option value="60">60m</option>
-          </select>
-        </div>
-        <button class="icon-btn" id="settingsBtn" title="Settings and history"
-                data-i18n-title="settingsHistory" data-i18n-aria="settingsHistory">
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.09A1.7 1.7 0 0 0 10.1 3.05V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>
-          </svg>
-        </button>
-        <button class="icon-btn" id="refreshBtn" title="Refresh usage data"
-                data-i18n-title="refreshTitle" data-i18n-aria="refreshTitle">
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"/>
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="context-bar">
-      <div class="context-account">
-        <span class="plan-badge" id="planBadge" hidden></span>
-        <select class="org-select" id="orgSelect" hidden title="Claude organization shown"
-                aria-label="Claude organization shown" data-i18n-title="orgSelectTitle"
-                data-i18n-aria="orgSelectTitle"></select>
-        <span class="app-version" id="appVersion">v-</span>
-      </div>
-      <div class="context-sync">
-        <span class="sync-dot" aria-hidden="true"></span>
-        <span class="last-updated" id="lastUpdated" aria-live="polite"
-              data-i18n="neverUpdated">Never updated</span>
-        <button class="open-link" id="openUsagePage" title="Opens claude.ai in a new tab"
-                data-i18n-title="opensClaudeTab">
-          <span id="openUsageLabel" data-i18n="openUsagePage">Open usage page</span>
-          <svg aria-hidden="true" width="9" height="9" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            <polyline points="15 3 21 3 21 9"/>
-            <line x1="10" y1="14" x2="21" y2="3"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- ── Dashboard ─────────────────────────────────────────────────────── -->
-  <main id="main" style="display:none">
-
-    <!-- Signed out / auth failure -->
-    <div class="stale-banner" id="staleBanner" style="display:none" role="status">
-      <span class="stale-banner-icon" aria-hidden="true">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-        </svg>
-      </span>
-      <span class="stale-banner-text">
-        <b data-i18n="signedOutStale">Signed out: data is stale</b>
-        <span id="staleBannerSubtitle" data-i18n="lastUpdateUnknown">Last update unknown</span>
-      </span>
-      <button class="stale-banner-cta" id="signInBtn" data-i18n="signIn">Sign in →</button>
-    </div>
-
-    <!-- Refresh failing while signed in -->
-    <div class="stale-banner" id="fetchFailBanner" style="display:none" role="status">
-      <span class="stale-banner-icon" aria-hidden="true">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-          <line x1="12" y1="9" x2="12" y2="13"/>
-          <line x1="12" y1="17" x2="12.01" y2="17"/>
-        </svg>
-      </span>
-      <span class="stale-banner-text">
-        <b data-i18n="couldntRefresh">Couldn't refresh: data is stale</b>
-        <span id="fetchFailSubtitle" data-i18n="lastUpdateUnknown">Last update unknown</span>
-      </span>
-      <button class="stale-banner-cta" id="retryBtn" data-i18n="retry">Retry</button>
-    </div>
-
-    <div class="cards" id="cards">
-
-      <!-- 01 / Session hero -->
-      <section class="card hero" id="sessionCard" aria-labelledby="sessionHeading">
-        <div class="section-head">
-          <span class="section-index">01</span>
-          <h2 class="section-title" id="sessionHeading" data-i18n="currentSession">Current Session</h2>
-          <span class="status-chip" id="sessionStatus">–</span>
-        </div>
-
-        <div class="hero-grid">
-          <div class="hero-metric">
-            <span class="metric-value card-pct" id="sessionPct">–</span>
-            <span class="metric-caption" data-i18n="sessionWindow">5-hour window</span>
-          </div>
-          <dl class="hero-facts">
-            <div class="fact">
-              <dt data-i18n="remaining">Remaining</dt>
-              <dd id="sessionRemaining">–</dd>
+                <div class="masthead-actions">
+                    <div class="interval-control">
+                        <span class="interval-label" data-i18n="auto"
+                            >Auto</span
+                        >
+                        <select
+                            class="interval-select"
+                            id="intervalSelect"
+                            title="Auto-refresh interval"
+                            data-i18n-title="intervalTitle"
+                            data-i18n-aria="intervalTitle"
+                        >
+                            <option value="2">2m</option>
+                            <option value="5">5m</option>
+                            <option value="10">10m</option>
+                            <option value="60">60m</option>
+                        </select>
+                    </div>
+                    <!-- Tombol tema: Auto / Terang / Gelap -->
+                    <button
+                        class="icon-btn"
+                        id="themeBtn"
+                        type="button"
+                        title="Theme: Auto"
+                    >
+                        <svg
+                            class="theme-icon theme-icon-auto"
+                            aria-hidden="true"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 3v18" />
+                            <path
+                                d="M12 3a9 9 0 0 1 0 18z"
+                                fill="currentColor"
+                                stroke="none"
+                            />
+                        </svg>
+                        <svg
+                            class="theme-icon theme-icon-light"
+                            aria-hidden="true"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="4" />
+                            <path
+                                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+                            />
+                        </svg>
+                        <svg
+                            class="theme-icon theme-icon-dark"
+                            aria-hidden="true"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        class="icon-btn"
+                        id="settingsBtn"
+                        title="Settings and history"
+                        data-i18n-title="settingsHistory"
+                        data-i18n-aria="settingsHistory"
+                    >
+                        <svg
+                            aria-hidden="true"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="3" />
+                            <path
+                                d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.09A1.7 1.7 0 0 0 10.1 3.05V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        class="icon-btn"
+                        id="refreshBtn"
+                        title="Refresh usage data"
+                        data-i18n-title="refreshTitle"
+                        data-i18n-aria="refreshTitle"
+                    >
+                        <svg
+                            aria-hidden="true"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.9"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <polyline points="23 4 23 10 17 10" />
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                        </svg>
+                    </button>
+                </div>
             </div>
-            <div class="fact">
-              <dt data-i18n="resets">Resets</dt>
-              <dd id="sessionReset">–</dd>
+
+            <div class="context-bar">
+                <div class="context-account">
+                    <span class="plan-badge" id="planBadge" hidden></span>
+                    <select
+                        class="org-select"
+                        id="orgSelect"
+                        hidden
+                        title="Claude organization shown"
+                        aria-label="Claude organization shown"
+                        data-i18n-title="orgSelectTitle"
+                        data-i18n-aria="orgSelectTitle"
+                    ></select>
+                    <span class="app-version" id="appVersion">v-</span>
+                </div>
+                <div class="context-sync">
+                    <span class="sync-dot" aria-hidden="true"></span>
+                    <span
+                        class="last-updated"
+                        id="lastUpdated"
+                        aria-live="polite"
+                        data-i18n="neverUpdated"
+                        >Never updated</span
+                    >
+                    <button
+                        class="open-link"
+                        id="openUsagePage"
+                        title="Opens claude.ai in a new tab"
+                        data-i18n-title="opensClaudeTab"
+                    >
+                        <span id="openUsageLabel" data-i18n="openUsagePage"
+                            >Open usage page</span
+                        >
+                        <svg
+                            aria-hidden="true"
+                            width="9"
+                            height="9"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.4"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                            />
+                            <polyline points="15 3 21 3 21 9" />
+                            <line x1="10" y1="14" x2="21" y2="3" />
+                        </svg>
+                    </button>
+                </div>
             </div>
-          </dl>
-        </div>
+        </header>
 
-        <div class="measure">
-          <div class="progress-track">
-            <div class="progress-fill" id="sessionBar" style="width:0%"></div>
-            <div class="pace-tick" id="sessionTick" hidden></div>
-          </div>
-        </div>
-
-        <svg class="spark" id="sessionSpark" viewBox="0 0 100 24"
-             preserveAspectRatio="none" role="img" style="display:none"></svg>
-
-        <div class="hero-notes">
-          <div class="pace-row" id="sessionForecast" hidden></div>
-          <div class="pace-row" id="sessionMsgs" hidden></div>
-        </div>
-        <span class="sr-only" id="sessionLabel"></span>
-      </section>
-
-      <!-- 02 / Weekly band -->
-      <section class="card week-band" id="weeklyCard" aria-labelledby="weeklyHeading">
-        <div class="week-top">
-          <div class="week-heading">
-            <div class="section-head">
-              <span class="section-index">02</span>
-              <h2 class="section-title" id="weeklyHeading" data-i18n="weeklyAll">Weekly · all models</h2>
-              <span class="status-chip" id="weeklyStatus">–</span>
+        <!-- ── Dashboard ─────────────────────────────────────────────────────── -->
+        <main id="main" style="display: none">
+            <!-- Signed out / auth failure -->
+            <div
+                class="stale-banner"
+                id="staleBanner"
+                style="display: none"
+                role="status"
+            >
+                <span class="stale-banner-icon" aria-hidden="true">
+                    <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect
+                            x="3"
+                            y="11"
+                            width="18"
+                            height="11"
+                            rx="2"
+                            ry="2"
+                        />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                </span>
+                <span class="stale-banner-text">
+                    <b data-i18n="signedOutStale">Signed out: data is stale</b>
+                    <span id="staleBannerSubtitle" data-i18n="lastUpdateUnknown"
+                        >Last update unknown</span
+                    >
+                </span>
+                <button
+                    class="stale-banner-cta"
+                    id="signInBtn"
+                    data-i18n="signIn"
+                >
+                    Sign in →
+                </button>
             </div>
-            <p class="week-sub" data-i18n="weeklyIncludes">Includes Fable 5, Opus, Sonnet &amp; Haiku</p>
-          </div>
-          <div class="week-metric">
-            <span class="metric-value week-value card-pct" id="weeklyPct">–</span>
-          </div>
-        </div>
 
-        <div class="measure week-measure">
-          <div class="progress-track">
-            <div class="progress-fill" id="weeklyBar" style="width:0%"></div>
-            <div class="pace-tick" id="weeklyTick" hidden></div>
-          </div>
-        </div>
-
-        <dl class="week-facts">
-          <div class="fact">
-            <dt data-i18n="remaining">Remaining</dt>
-            <dd id="weeklyRemaining">–</dd>
-          </div>
-          <div class="fact">
-            <dt data-i18n="resets">Resets</dt>
-            <dd id="weeklyReset">–</dd>
-          </div>
-        </dl>
-
-        <div class="pace-row week-forecast" id="weeklyForecast" hidden></div>
-        <svg class="spark week-spark" id="weeklySpark" viewBox="0 0 100 24"
-             preserveAspectRatio="none" role="img" style="display:none"></svg>
-        <span class="sr-only" id="weeklyLabel"></span>
-      </section>
-
-      <!-- 03 / Model limits -->
-      <section class="models" id="modelsSection" aria-labelledby="modelsHeading">
-        <div class="section-head models-head">
-          <span class="section-index">03</span>
-          <h2 class="section-title" id="modelsHeading" data-i18n="modelLimits">Model limits</h2>
-        </div>
-
-        <div class="model-head" id="modelHead" aria-hidden="true">
-          <span data-i18n="model">Model</span>
-          <span data-i18n="utilization">Utilization</span>
-          <span data-i18n="used">Used</span>
-        </div>
-
-        <div class="model-item" id="fableCard" style="display:none">
-          <div class="model-row">
-            <div class="model-id">
-              <span class="model-name" data-i18n="fableWeekly">Fable 5 weekly</span>
-              <span class="model-reset" id="fableReset">–</span>
-              <span class="sr-only" id="fableLabel"></span>
+            <!-- Refresh failing while signed in -->
+            <div
+                class="stale-banner"
+                id="fetchFailBanner"
+                style="display: none"
+                role="status"
+            >
+                <span class="stale-banner-icon" aria-hidden="true">
+                    <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path
+                            d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+                        />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                </span>
+                <span class="stale-banner-text">
+                    <b data-i18n="couldntRefresh"
+                        >Couldn't refresh: data is stale</b
+                    >
+                    <span id="fetchFailSubtitle" data-i18n="lastUpdateUnknown"
+                        >Last update unknown</span
+                    >
+                </span>
+                <button
+                    class="stale-banner-cta"
+                    id="retryBtn"
+                    data-i18n="retry"
+                >
+                    Retry
+                </button>
             </div>
-            <div class="model-track" aria-hidden="true">
-              <div class="progress-track">
-                <div class="progress-fill" id="fableBar" style="width:0%"></div>
-              </div>
-            </div>
-            <span class="model-pct card-pct" id="fablePct">–</span>
-          </div>
-        </div>
 
-        <div class="model-item" id="opusCard" style="display:none">
-          <div class="model-row">
-            <div class="model-id">
-              <span class="model-name" data-i18n="opusWeekly">Opus weekly</span>
-              <span class="model-reset" id="opusReset">–</span>
-              <span class="sr-only" id="opusLabel"></span>
-            </div>
-            <div class="model-track" aria-hidden="true">
-              <div class="progress-track">
-                <div class="progress-fill" id="opusBar" style="width:0%"></div>
-              </div>
-            </div>
-            <span class="model-pct card-pct" id="opusPct">–</span>
-          </div>
-        </div>
+            <div class="cards" id="cards">
+                <!-- 01 / Session hero -->
+                <section
+                    class="card hero"
+                    id="sessionCard"
+                    aria-labelledby="sessionHeading"
+                >
+                    <div class="section-head">
+                        <span class="section-index">01</span>
+                        <h2
+                            class="section-title"
+                            id="sessionHeading"
+                            data-i18n="currentSession"
+                        >
+                            Current Session
+                        </h2>
+                        <span class="status-chip" id="sessionStatus">–</span>
+                    </div>
 
-        <div class="model-item" id="sonnetCard" style="display:none">
-          <div class="model-row">
-            <div class="model-id">
-              <span class="model-name" data-i18n="sonnetWeekly">Sonnet weekly</span>
-              <span class="model-reset" id="sonnetReset">–</span>
-              <span class="sr-only" id="sonnetLabel"></span>
-            </div>
-            <div class="model-track" aria-hidden="true">
-              <div class="progress-track">
-                <div class="progress-fill" id="sonnetBar" style="width:0%"></div>
-              </div>
-            </div>
-            <span class="model-pct card-pct" id="sonnetPct">–</span>
-          </div>
-        </div>
+                    <div class="hero-grid">
+                        <div class="hero-metric">
+                            <span class="metric-value card-pct" id="sessionPct"
+                                >–</span
+                            >
+                            <span
+                                class="metric-caption"
+                                data-i18n="sessionWindow"
+                                >5-hour window</span
+                            >
+                        </div>
+                        <dl class="hero-facts">
+                            <div class="fact">
+                                <dt data-i18n="remaining">Remaining</dt>
+                                <dd id="sessionRemaining">–</dd>
+                            </div>
+                            <div class="fact">
+                                <dt data-i18n="resets">Resets</dt>
+                                <dd id="sessionReset">–</dd>
+                            </div>
+                        </dl>
+                    </div>
 
-        <div class="model-item" id="designCard" style="display:none">
-          <div class="model-row">
-            <div class="model-id">
-              <span class="model-name">Claude Design</span>
-              <span class="model-reset" id="designReset">–</span>
-              <span class="sr-only" id="designLabel"></span>
+                    <div class="measure">
+                        <div class="progress-track">
+                            <div
+                                class="progress-fill"
+                                id="sessionBar"
+                                style="width: 0%"
+                            ></div>
+                            <div
+                                class="pace-tick"
+                                id="sessionTick"
+                                hidden
+                            ></div>
+                        </div>
+                    </div>
+
+                    <svg
+                        class="spark"
+                        id="sessionSpark"
+                        viewBox="0 0 100 24"
+                        preserveAspectRatio="none"
+                        role="img"
+                        style="display: none"
+                    ></svg>
+
+                    <div class="hero-notes">
+                        <div class="pace-row" id="sessionForecast" hidden></div>
+                        <div class="pace-row" id="sessionMsgs" hidden></div>
+                    </div>
+                    <span class="sr-only" id="sessionLabel"></span>
+                </section>
+
+                <!-- 02 / Weekly band -->
+                <section
+                    class="card week-band"
+                    id="weeklyCard"
+                    aria-labelledby="weeklyHeading"
+                >
+                    <div class="week-top">
+                        <div class="week-heading">
+                            <div class="section-head">
+                                <span class="section-index">02</span>
+                                <h2
+                                    class="section-title"
+                                    id="weeklyHeading"
+                                    data-i18n="weeklyAll"
+                                >
+                                    Weekly · all models
+                                </h2>
+                                <span class="status-chip" id="weeklyStatus"
+                                    >–</span
+                                >
+                            </div>
+                            <p class="week-sub" data-i18n="weeklyIncludes">
+                                Includes Fable 5, Opus, Sonnet &amp; Haiku
+                            </p>
+                        </div>
+                        <div class="week-metric">
+                            <span
+                                class="metric-value week-value card-pct"
+                                id="weeklyPct"
+                                >–</span
+                            >
+                        </div>
+                    </div>
+
+                    <div class="measure week-measure">
+                        <div class="progress-track">
+                            <div
+                                class="progress-fill"
+                                id="weeklyBar"
+                                style="width: 0%"
+                            ></div>
+                            <div class="pace-tick" id="weeklyTick" hidden></div>
+                        </div>
+                    </div>
+
+                    <dl class="week-facts">
+                        <div class="fact">
+                            <dt data-i18n="remaining">Remaining</dt>
+                            <dd id="weeklyRemaining">–</dd>
+                        </div>
+                        <div class="fact">
+                            <dt data-i18n="resets">Resets</dt>
+                            <dd id="weeklyReset">–</dd>
+                        </div>
+                    </dl>
+
+                    <div
+                        class="pace-row week-forecast"
+                        id="weeklyForecast"
+                        hidden
+                    ></div>
+                    <svg
+                        class="spark week-spark"
+                        id="weeklySpark"
+                        viewBox="0 0 100 24"
+                        preserveAspectRatio="none"
+                        role="img"
+                        style="display: none"
+                    ></svg>
+                    <span class="sr-only" id="weeklyLabel"></span>
+                </section>
+
+                <!-- 03 / Model limits -->
+                <section
+                    class="models"
+                    id="modelsSection"
+                    aria-labelledby="modelsHeading"
+                >
+                    <div class="section-head models-head">
+                        <span class="section-index">03</span>
+                        <h2
+                            class="section-title"
+                            id="modelsHeading"
+                            data-i18n="modelLimits"
+                        >
+                            Model limits
+                        </h2>
+                    </div>
+
+                    <div class="model-head" id="modelHead" aria-hidden="true">
+                        <span data-i18n="model">Model</span>
+                        <span data-i18n="utilization">Utilization</span>
+                        <span data-i18n="used">Used</span>
+                    </div>
+
+                    <div
+                        class="model-item"
+                        id="fableCard"
+                        style="display: none"
+                    >
+                        <div class="model-row">
+                            <div class="model-id">
+                                <span class="model-name" data-i18n="fableWeekly"
+                                    >Fable 5 weekly</span
+                                >
+                                <span class="model-reset" id="fableReset"
+                                    >–</span
+                                >
+                                <span class="sr-only" id="fableLabel"></span>
+                            </div>
+                            <div class="model-track" aria-hidden="true">
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        id="fableBar"
+                                        style="width: 0%"
+                                    ></div>
+                                </div>
+                            </div>
+                            <span class="model-pct card-pct" id="fablePct"
+                                >–</span
+                            >
+                        </div>
+                    </div>
+
+                    <div class="model-item" id="opusCard" style="display: none">
+                        <div class="model-row">
+                            <div class="model-id">
+                                <span class="model-name" data-i18n="opusWeekly"
+                                    >Opus weekly</span
+                                >
+                                <span class="model-reset" id="opusReset"
+                                    >–</span
+                                >
+                                <span class="sr-only" id="opusLabel"></span>
+                            </div>
+                            <div class="model-track" aria-hidden="true">
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        id="opusBar"
+                                        style="width: 0%"
+                                    ></div>
+                                </div>
+                            </div>
+                            <span class="model-pct card-pct" id="opusPct"
+                                >–</span
+                            >
+                        </div>
+                    </div>
+
+                    <div
+                        class="model-item"
+                        id="sonnetCard"
+                        style="display: none"
+                    >
+                        <div class="model-row">
+                            <div class="model-id">
+                                <span
+                                    class="model-name"
+                                    data-i18n="sonnetWeekly"
+                                    >Sonnet weekly</span
+                                >
+                                <span class="model-reset" id="sonnetReset"
+                                    >–</span
+                                >
+                                <span class="sr-only" id="sonnetLabel"></span>
+                            </div>
+                            <div class="model-track" aria-hidden="true">
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        id="sonnetBar"
+                                        style="width: 0%"
+                                    ></div>
+                                </div>
+                            </div>
+                            <span class="model-pct card-pct" id="sonnetPct"
+                                >–</span
+                            >
+                        </div>
+                    </div>
+
+                    <div
+                        class="model-item"
+                        id="designCard"
+                        style="display: none"
+                    >
+                        <div class="model-row">
+                            <div class="model-id">
+                                <span class="model-name">Claude Design</span>
+                                <span class="model-reset" id="designReset"
+                                    >–</span
+                                >
+                                <span class="sr-only" id="designLabel"></span>
+                            </div>
+                            <div class="model-track" aria-hidden="true">
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        id="designBar"
+                                        style="width: 0%"
+                                    ></div>
+                                </div>
+                            </div>
+                            <span class="model-pct card-pct" id="designPct"
+                                >–</span
+                            >
+                        </div>
+                    </div>
+
+                    <p
+                        class="subcap-note"
+                        id="subcapNote"
+                        style="display: none"
+                        data-i18n="subcapNote"
+                    >
+                        Per-model caps reset with the weekly window
+                    </p>
+
+                    <!-- Daily routine runs: count-based, shown only when the plan exposes it -->
+                    <div
+                        class="card routine"
+                        id="routineCard"
+                        style="display: none"
+                    >
+                        <div class="routine-row">
+                            <div class="routine-id">
+                                <span
+                                    class="routine-name"
+                                    data-i18n="dailyRoutineRuns"
+                                    >Daily routine runs</span
+                                >
+                                <span class="routine-reset" id="routineReset"
+                                    >–</span
+                                >
+                            </div>
+                            <div class="routine-track" aria-hidden="true">
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        id="routineBar"
+                                        style="width: 0%"
+                                    ></div>
+                                </div>
+                            </div>
+                            <span
+                                class="routine-pct card-pct count"
+                                id="routinePct"
+                                >–</span
+                            >
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 04 / Extra usage credits -->
+                <section
+                    class="extra-banner"
+                    id="extraBanner"
+                    style="display: none"
+                >
+                    <div class="extra-banner-row">
+                        <span class="extra-banner-label">
+                            <svg
+                                aria-hidden="true"
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <line x1="12" y1="1" x2="12" y2="23" />
+                                <path
+                                    d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
+                                />
+                            </svg>
+                            <span data-i18n="extraCredits">Extra credits</span>
+                        </span>
+                        <span class="extra-banner-pct" id="extraPct">0%</span>
+                    </div>
+                    <div class="extra-banner-figures">
+                        <span class="extra-banner-amount"
+                            ><b id="extraUsed">$0</b><span class="slash">/</span
+                            ><span id="extraCap">$0</span></span
+                        >
+                        <span
+                            class="extra-banner-balance"
+                            id="extraBalance"
+                        ></span>
+                        <span class="extra-banner-reset" id="extraReset"></span>
+                    </div>
+                    <div class="progress-track extra-banner-track">
+                        <div
+                            class="progress-fill"
+                            id="extraBar"
+                            style="width: 0%"
+                        ></div>
+                    </div>
+                    <svg
+                        class="spark spark-extra"
+                        id="extraSpark"
+                        viewBox="0 0 100 24"
+                        preserveAspectRatio="none"
+                        role="img"
+                        style="display: none"
+                    ></svg>
+                </section>
             </div>
-            <div class="model-track" aria-hidden="true">
-              <div class="progress-track">
-                <div class="progress-fill" id="designBar" style="width:0%"></div>
-              </div>
-            </div>
-            <span class="model-pct card-pct" id="designPct">–</span>
-          </div>
-        </div>
+            <!-- /cards -->
 
-        <p class="subcap-note" id="subcapNote" style="display:none"
-           data-i18n="subcapNote">Per-model caps reset with the weekly window</p>
-
-        <!-- Daily routine runs: count-based, shown only when the plan exposes it -->
-        <div class="card routine" id="routineCard" style="display:none">
-          <div class="routine-row">
-            <div class="routine-id">
-              <span class="routine-name" data-i18n="dailyRoutineRuns">Daily routine runs</span>
-              <span class="routine-reset" id="routineReset">–</span>
-            </div>
-            <div class="routine-track" aria-hidden="true">
-              <div class="progress-track">
-                <div class="progress-fill" id="routineBar" style="width:0%"></div>
-              </div>
-            </div>
-            <span class="routine-pct card-pct count" id="routinePct">–</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 04 / Extra usage credits -->
-      <section class="extra-banner" id="extraBanner" style="display:none">
-        <div class="extra-banner-row">
-          <span class="extra-banner-label">
-            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="1" x2="12" y2="23"/>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-            </svg>
-            <span data-i18n="extraCredits">Extra credits</span>
-          </span>
-          <span class="extra-banner-pct" id="extraPct">0%</span>
-        </div>
-        <div class="extra-banner-figures">
-          <span class="extra-banner-amount"><b id="extraUsed">$0</b><span class="slash">/</span><span id="extraCap">$0</span></span>
-          <span class="extra-banner-balance" id="extraBalance"></span>
-          <span class="extra-banner-reset" id="extraReset"></span>
-        </div>
-        <div class="progress-track extra-banner-track">
-          <div class="progress-fill" id="extraBar" style="width:0%"></div>
-        </div>
-        <svg class="spark spark-extra" id="extraSpark" viewBox="0 0 100 24"
-             preserveAspectRatio="none" role="img" style="display:none"></svg>
-      </section>
-
-    </div><!-- /cards -->
-
-    <!-- Hidden compatibility nodes: popup.js still updates these, but the ring
+            <!-- Hidden compatibility nodes: popup.js still updates these, but the ring
          gauge is not part of the visual design any more. Keeping the IDs keeps
          every existing render path valid. -->
-    <svg class="legacy-rings" hidden aria-hidden="true" focusable="false" width="0" height="0">
-      <circle id="sessionRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="sessionRingTxt"></text>
-      <line id="sessionRingTick" visibility="hidden"/>
-      <circle id="weeklyRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="weeklyRingTxt"></text>
-      <line id="weeklyRingTick" visibility="hidden"/>
-      <circle id="fableRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="fableRingTxt"></text>
-      <circle id="opusRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="opusRingTxt"></text>
-      <circle id="sonnetRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="sonnetRingTxt"></text>
-      <circle id="designRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="designRingTxt"></text>
-      <circle id="routineRing" cx="22" cy="22" r="19" pathLength="100"/>
-      <text id="routineRingTxt"></text>
-    </svg>
+            <svg
+                class="legacy-rings"
+                hidden
+                aria-hidden="true"
+                focusable="false"
+                width="0"
+                height="0"
+            >
+                <circle
+                    id="sessionRing"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="100"
+                />
+                <text id="sessionRingTxt"></text>
+                <line id="sessionRingTick" visibility="hidden" />
+                <circle
+                    id="weeklyRing"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="100"
+                />
+                <text id="weeklyRingTxt"></text>
+                <line id="weeklyRingTick" visibility="hidden" />
+                <circle
+                    id="fableRing"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="100"
+                />
+                <text id="fableRingTxt"></text>
+                <circle id="opusRing" cx="22" cy="22" r="19" pathLength="100" />
+                <text id="opusRingTxt"></text>
+                <circle
+                    id="sonnetRing"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="100"
+                />
+                <text id="sonnetRingTxt"></text>
+                <circle
+                    id="designRing"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="100"
+                />
+                <text id="designRingTxt"></text>
+                <circle
+                    id="routineRing"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="100"
+                />
+                <text id="routineRingTxt"></text>
+            </svg>
+        </main>
+        <!-- /main -->
 
-  </main><!-- /main -->
+        <!-- ── Empty states ──────────────────────────────────────────────────── -->
+        <div id="noData">
+            <section class="no-data" id="freePlanNotice" style="display: none">
+                <p class="eyebrow">Free plan</p>
+                <h2 class="no-data-title" data-i18n="freeTitle">
+                    See your Free plan limits
+                </h2>
+                <p id="freePlanText">
+                    Claude's usage page is closed on the Free plan, but every
+                    reply still carries your limits. Turn on the bar on
+                    claude.ai and they show up here after your next message.
+                </p>
+                <button class="btn btn-primary" id="freePlanActionBtn">
+                    Turn on
+                </button>
+            </section>
 
-  <!-- ── Empty states ──────────────────────────────────────────────────── -->
-  <div id="noData">
-    <section class="no-data" id="freePlanNotice" style="display:none">
-      <p class="eyebrow">Free plan</p>
-      <h2 class="no-data-title" data-i18n="freeTitle">See your Free plan limits</h2>
-      <p id="freePlanText">Claude's usage page is closed on the Free plan, but every reply still carries your limits. Turn on the bar on claude.ai and they show up here after your next message.</p>
-      <button class="btn btn-primary" id="freePlanActionBtn">Turn on</button>
-    </section>
+            <section class="no-data" id="noDataGeneric">
+                <p class="eyebrow">Status</p>
+                <h2
+                    class="no-data-title"
+                    id="emptyTitle"
+                    data-i18n="emptyLoading"
+                >
+                    Reading your usage from claude.ai…
+                </h2>
+                <p id="emptyText" hidden></p>
+                <button class="btn btn-primary" id="emptyBtn" hidden></button>
+            </section>
+        </div>
+        <!-- /noData -->
 
-    <section class="no-data" id="noDataGeneric">
-      <p class="eyebrow">Status</p>
-      <h2 class="no-data-title" id="emptyTitle" data-i18n="emptyLoading">Reading your usage from claude.ai…</h2>
-      <p id="emptyText" hidden></p>
-      <button class="btn btn-primary" id="emptyBtn" hidden></button>
-    </section>
-  </div><!-- /noData -->
-
-  <!-- Hover readout for the sparklines. Fixed-position, so it never adds height
+        <!-- Hover readout for the sparklines. Fixed-position, so it never adds height
        to a popup Chrome already caps at 600px. -->
-  <div class="spark-tip" id="sparkTip" aria-hidden="true" hidden></div>
+        <div class="spark-tip" id="sparkTip" aria-hidden="true" hidden></div>
 
-  <script type="module" src="popup.js"></script>
-</body>
+        <script type="module" src="popup.js"></script>
+    </body>
 </html>
