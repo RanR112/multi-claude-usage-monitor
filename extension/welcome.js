@@ -3,8 +3,8 @@
 // the bridge validates the same 1-64 character rule used here.
 
 import { t as msg } from "./lib/strings.js";
+import { DEFAULT_PROFILE_ID } from "./lib/constants.js";
 
-const DEFAULT_PROFILE_ID = "account-1";
 const PROFILE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 document.querySelectorAll("[data-i18n]").forEach((el) => {

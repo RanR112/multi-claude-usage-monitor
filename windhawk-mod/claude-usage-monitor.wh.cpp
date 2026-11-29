@@ -2,7 +2,7 @@
 // @id              claude-usage-monitor
 // @name            Claude Usage Monitor
 // @description     Displays Claude account usage beside the Windows Start button (Windows 11 acrylic UI, animated)
-// @version         1.5.0
+// @version         1.5.7
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
@@ -18,6 +18,39 @@
 //    baris akun masuk bergantian (stagger), bar terisi dari 0, hover pada
 //    baris dan tombol tutup.
 //  * Timer animasi hanya jalan saat ada yang bergerak (hemat CPU).
+//
+// v1.5.1 - Perbaikan scroll popup:
+//  * Roda mouse sekarang ditangkap lewat hook WH_MOUSE_LL selama popup terbuka,
+//    sehingga tidak bergantung pada keyboard focus (SetForegroundWindow sering
+//    gagal untuk window di band taskbar).
+//  * SetFocus dipanggil supaya tombol panah / PgUp / PgDn juga bekerja.
+//
+// v1.5.2 - Scroll popup:
+//  * Drag (tahan klik kiri lalu geser) untuk scroll.
+//  * Hook roda mouse dipindah ke thread khusus (tidak kena timeout), hMod benar.
+//  * Cadangan: Raw Input (WM_INPUT) dan WM_POINTERWHEEL.
+//  * Teks debug di bawah popup (hitungan event) untuk diagnosis.
+//
+// v1.5.3 - Diagnosis roda:
+//  * Mencatat setiap ID pesan baru yang diterima popup ke trace (sekali per ID).
+//  * Menampilkan wParam hook terakhir (W) dan flag Raw Input terakhir (F).
+//  * Handler WM_VSCROLL (driver mouse yang mengubah roda jadi pesan scrollbar).
+//
+// v1.5.7 - Versi bersih:
+//  * Menonaktifkan seluruh penulisan log ke claude-usage-trace.txt.
+//  * Menghapus pencatatan diagnostik WM_POINTER yang sangat verbose.
+//
+// v1.5.5 - Diagnosis Precision Touchpad:
+//  * Mencatat setiap WM_POINTER yang benar-benar masuk, termasuk deviceType
+//    dari GetCurrentInputMessageSource, bukan hanya ID pesan pertama.
+//  * Melepas pemanggilan unregister di WM_DESTROY karena HWND sudah memasuki
+//    fase penghancuran; registrasi window mengikuti lifetime HWND.
+//
+// v1.5.4 - Precision Touchpad:
+//  * Popup didaftarkan sebagai touchpad-capable agar Windows mengirim WM_POINTER
+//    untuk gesture dua jari, bukan hanya mengandalkan emulasi mouse wheel.
+//  * Registrasi memakai ordinal User32 secara dinamis agar tetap bisa dikompilasi
+//    dengan SDK Windhawk yang belum mendeklarasikan API tersebut.
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -216,6 +249,14 @@ static void StartAnim() {
 static constexpr float ROW_TOP = 56.0f;
 static constexpr float ROW_PITCH = 98.0f;
 static constexpr float ROW_HEIGHT = 95.0f;
+static bool g_dragging = false;
+static bool g_dragMoved = false;
+static int g_dragStartY = 0;
+static float g_dragStartScroll = 0.0f;
+static ULONGLONG g_lastHookTick = 0;
+static int g_dbgRaw = 0;
+static int g_dbgHookAny = 0, g_dbgInputAny = 0, g_dbgPtr = 0, g_dbgScrl = 0;
+static UINT g_dbgLastW = 0, g_dbgLastF = 0;
 // Area baris terlihat di popup: dari ROW_TOP sampai di atas teks status
 static constexpr float VIEW_BOTTOM = (float)POPUP_HEIGHT - 30.0f;
 static constexpr float VIEW_HEIGHT = VIEW_BOTTOM - ROW_TOP;
@@ -260,38 +301,11 @@ static int LinkAt(int x, int y) {
     return k;
 }
 
-// Breadcrumb ke %TEMP%\claude-usage-trace.txt (untuk melacak di mana mod berhenti)
+// Logging trace dinonaktifkan pada versi rilis agar file %TEMP%\claude-usage-trace.txt
+// tidak terus bertambah. Pemanggilan Trace yang tersisa dipertahankan sebagai no-op
+// supaya bagian lain dari kode tidak perlu diubah.
 static void Trace(const wchar_t* fmt, ...) {
-    wchar_t msg[260];
-    va_list args;
-    va_start(args, fmt);
-    StringCchVPrintfW(msg, ARRAYSIZE(msg), fmt, args);
-    va_end(args);
-
-    WCHAR path[MAX_PATH] = {};
-    DWORD n = GetTempPathW(ARRAYSIZE(path), path);
-    if (!n || n >= ARRAYSIZE(path) - 40) return;
-    StringCchCatW(path, ARRAYSIZE(path), L"claude-usage-trace.txt");
-
-    HANDLE file = CreateFileW(path, FILE_APPEND_DATA,
-        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return;
-
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-
-    wchar_t line[400];
-    StringCchPrintfW(line, ARRAYSIZE(line), L"%02d:%02d:%02d pid=%lu %s\r\n",
-        st.wHour, st.wMinute, st.wSecond, GetCurrentProcessId(), msg);
-
-    char utf8[1600];
-    int len = WideCharToMultiByte(CP_UTF8, 0, line, -1, utf8, sizeof(utf8), nullptr, nullptr);
-    if (len > 1) {
-        DWORD written;
-        WriteFile(file, utf8, len - 1, &written, nullptr);
-    }
-    CloseHandle(file);
+    (void)fmt;
 }
 
 static wchar_t g_status[160] = L"Belum dibaca";
@@ -1593,6 +1607,223 @@ static bool IsCloseHit(int x, int y) {
     return x >= POPUP_WIDTH - 48 && x <= POPUP_WIDTH - 8 && y >= 6 && y <= 46;
 }
 
+// ---- Hook roda mouse (v1.5.1) ----
+// WM_MOUSEWHEEL hanya dikirim ke window yang punya keyboard focus. Popup berada
+// di band z-order taskbar sehingga SetForegroundWindow sering tidak memberi focus,
+// dan roda mouse tidak pernah sampai ke PopupWndProc. Hook low-level ini
+// menangkap roda mouse selama popup terbuka tanpa bergantung pada focus.
+// Hook dipasang & dilepas di thread UI (thread yang punya message loop).
+static void EnablePerMonitorDpi(); // forward declaration (didefinisikan di bawah)
+
+static HHOOK g_mouseHook = nullptr;
+static HANDLE g_hookThread = nullptr;
+static DWORD g_hookThreadId = 0;
+
+static constexpr UINT WM_POPUP_WHEEL = WM_APP + 1;
+
+// Windows 11 Precision Touchpad API. API ini diekspor User32 berdasarkan ordinal
+// 2689 (RegisterTouchpadCapableWindow), sehingga resolve secara dinamis agar
+// kompatibel dengan toolchain/Windows SDK yang belum memiliki deklarasinya.
+using RegisterTouchpadCapableWindow_t = BOOL(WINAPI*)(HWND, BOOL);
+static RegisterTouchpadCapableWindow_t g_registerTouchpadWindow = nullptr;
+static bool g_popupTouchpadRegistered = false;
+
+static bool SetPopupTouchpadCapability(HWND hwnd, bool enable) {
+    if (!g_registerTouchpadWindow) {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (user32) {
+            g_registerTouchpadWindow =
+                (RegisterTouchpadCapableWindow_t)GetProcAddress(
+                    user32, MAKEINTRESOURCEA(2689));
+        }
+    }
+
+    if (!g_registerTouchpadWindow || !hwnd || !IsWindow(hwnd)) {
+        Trace(L"touchpad capability: API/window tidak tersedia");
+        return false;
+    }
+
+    BOOL ok = g_registerTouchpadWindow(hwnd, enable ? TRUE : FALSE);
+    DWORD err = ok ? 0 : GetLastError();
+    Trace(L"touchpad capability: enable=%d ok=%d err=%lu",
+        enable ? 1 : 0, ok ? 1 : 0, err);
+
+    if (ok) g_popupTouchpadRegistered = enable;
+    return ok != FALSE;
+}
+static int g_dbgHook = 0, g_dbgIn = 0, g_dbgMsg = 0, g_dbgNative = 0;
+
+// Touchpad pointer memakai koordinat himetric relatif terhadap permukaan.
+// ptPixelLocation tetap pada posisi kursor saat gesture dimulai, jadi tidak
+// dapat dipakai untuk menghitung perpindahan jari.
+using GetPointerTouchpadInfo_t = BOOL(WINAPI*)(UINT32, POINTER_TOUCH_INFO*);
+static GetPointerTouchpadInfo_t g_getPointerTouchpadInfo = nullptr;
+
+struct TouchpadPointerState {
+    UINT32 id = 0;
+    LONG lastHimetricY = 0;
+    bool hasLast = false;
+    bool active = false;
+};
+static TouchpadPointerState g_touchpadPointers[8] = {};
+static constexpr float TOUCHPAD_SCROLL_SCALE = 0.30f;
+
+static GetPointerTouchpadInfo_t ResolveGetPointerTouchpadInfo() {
+    if (!g_getPointerTouchpadInfo) {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (user32) {
+            // Ordinal 2691: GetPointerTouchpadInfo (Windows 11).
+            g_getPointerTouchpadInfo = (GetPointerTouchpadInfo_t)
+                GetProcAddress(user32, MAKEINTRESOURCEA(2691));
+        }
+    }
+    return g_getPointerTouchpadInfo;
+}
+
+static TouchpadPointerState* FindTouchpadPointer(UINT32 id, bool create) {
+    TouchpadPointerState* freeSlot = nullptr;
+    for (auto& state : g_touchpadPointers) {
+        if (state.active && state.id == id) return &state;
+        if (!state.active && !freeSlot) freeSlot = &state;
+    }
+    if (create && freeSlot) {
+        freeSlot->id = id;
+        freeSlot->lastHimetricY = 0;
+        freeSlot->hasLast = false;
+        freeSlot->active = true;
+        return freeSlot;
+    }
+    return nullptr;
+}
+
+static void ResetTouchpadPointer(UINT32 id) {
+    if (auto* state = FindTouchpadPointer(id, false)) state->active = false;
+}
+
+static bool HandleTouchpadPointer(UINT message, WPARAM wParam) {
+    const UINT32 id = (UINT32)(wParam & 0xFFFF);
+    if (!id) return false;
+    if (message == WM_POINTERUP) {
+        const bool wasTracked = FindTouchpadPointer(id, false) != nullptr;
+        ResetTouchpadPointer(id);
+        return wasTracked;
+    }
+
+    auto getTouchpadInfo = ResolveGetPointerTouchpadInfo();
+    if (!getTouchpadInfo) return false;
+
+    POINTER_TOUCH_INFO touchInfo = {};
+    if (!getTouchpadInfo(id, &touchInfo)) return false;
+
+    // ptHimetricLocation berubah mengikuti kontak jari pada touchpad.
+    const LONG currentY = touchInfo.pointerInfo.ptHimetricLocation.y;
+    TouchpadPointerState* state = FindTouchpadPointer(id, true);
+    if (!state) return true;
+
+    if (message == WM_POINTERDOWN || !state->hasLast) {
+        state->lastHimetricY = currentY;
+        state->hasLast = true;
+        Trace(L"TOUCHPAD begin id=%u hmY=%ld", id, currentY);
+        return true;
+    }
+
+    if (message == WM_POINTERUPDATE) {
+        const LONG deltaY = currentY - state->lastHimetricY;
+        state->lastHimetricY = currentY;
+        Trace(L"TOUCHPAD move id=%u hmY=%ld delta=%ld", id, currentY, deltaY);
+        if (deltaY != 0 && !g_popupClosing && MaxScroll() > 0.0f) {
+            // Setiap pointer menyumbang setengah delta agar dua jari dihitung
+            // sebagai gerakan rata-rata, bukan dua kali lebih cepat.
+            g_scrollTarget -= (float)deltaY * TOUCHPAD_SCROLL_SCALE * 0.5f;
+            ClampScroll();
+            g_scrollShow = 1.0f;
+            StartAnim();
+        }
+    }
+    return true;
+}
+
+// Satu pintu untuk semua sumber roda (mouse & touchpad). Delta kecil dari touchpad
+// presisi tetap halus karena dihitung sebagai pecahan notch.
+static void ApplyWheel(int delta) {
+    if (g_popupClosing || MaxScroll() <= 0.0f) return;
+    g_scrollTarget -= ((float)delta / (float)WHEEL_DELTA) * SCROLL_WHEEL_STEP;
+    ClampScroll();
+    g_scrollShow = 1.0f;
+    StartAnim();
+}
+
+static LRESULT CALLBACK PopupMouseHook(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION) {
+        g_dbgHookAny++;
+        if (wParam != WM_MOUSEMOVE) g_dbgLastW = (UINT)wParam;
+    }
+    if (code == HC_ACTION && wParam == WM_MOUSEWHEEL) {
+        g_dbgHook++;
+        g_lastHookTick = GetTickCount64();
+        if (g_popupWindow && IsWindow(g_popupWindow) && !g_popupClosing) {
+            const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lParam;
+            POINT pt = {};
+            GetCursorPos(&pt);
+            RECT rc = {};
+            GetWindowRect(g_popupWindow, &rc);
+            if (PtInRect(&rc, pt)) {
+                g_dbgIn++;
+                PostMessageW(g_popupWindow, WM_POPUP_WHEEL,
+                    (WPARAM)(int)(short)HIWORD(ms->mouseData), 0);
+                return 1;
+            }
+        }
+    }
+    return CallNextHookEx(g_mouseHook, code, wParam, lParam);
+}
+
+static DWORD WINAPI HookThreadProc(void* param) {
+    HANDLE ready = (HANDLE)param;
+    EnablePerMonitorDpi();
+
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // buat message queue
+
+    HMODULE self = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        (LPCWSTR)&PopupMouseHook, &self);
+
+    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, PopupMouseHook, self, 0);
+    g_mouseHook = hook;
+    Trace(L"hook thread: self=%p hook=%p err=%lu",
+        (void*)self, (void*)hook, hook ? 0 : GetLastError());
+    SetEvent(ready);
+
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    if (hook) UnhookWindowsHookEx(hook);
+    g_mouseHook = nullptr;
+    return 0;
+}
+
+static void InstallPopupMouseHook() {
+    if (g_hookThread) return;
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_hookThread = CreateThread(nullptr, 0, HookThreadProc, ready, 0, &g_hookThreadId);
+    if (g_hookThread) WaitForSingleObject(ready, 1000);
+    CloseHandle(ready);
+}
+
+static void RemovePopupMouseHook() {
+    if (!g_hookThread) return;
+    PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_hookThread, 1000);
+    CloseHandle(g_hookThread);
+    g_hookThread = nullptr;
+    g_hookThreadId = 0;
+}
+
 static void PaintPopupContent(Graphics& g, int w, int h) {
     // Radius sudut mengikuti DPI agar sama dengan pembulatan DWM (8px x skala)
     UINT popupDpi = g_popupWindow ? GetDpiForWindow(g_popupWindow) : 96;
@@ -1839,6 +2070,11 @@ static LRESULT CALLBACK PopupWndProc(
         return 0;
 
     case WM_DESTROY:
+    {
+        RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_REMOVE, nullptr };
+        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    }
+        RemovePopupMouseHook();
         if (g_popupWindow == hwnd) {
             g_popupWindow = nullptr;
         }
@@ -1858,6 +2094,17 @@ static LRESULT CALLBACK PopupWndProc(
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lParam);
         int y = GET_Y_LPARAM(lParam);
+
+        if (g_dragging && (wParam & MK_LBUTTON)) {
+            int dy = y - g_dragStartY;
+            if (abs(dy) > 4) g_dragMoved = true;
+            if (g_dragMoved && MaxScroll() > 0.0f) {
+                g_scrollTarget = g_dragStartScroll - (float)dy;
+                ClampScroll();
+                g_scrollShow = 1.0f;
+                StartAnim();
+            }
+        }
 
         if (!g_popupTracking) {
             TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, hwnd, 0 };
@@ -1884,16 +2131,78 @@ static LRESULT CALLBACK PopupWndProc(
         }
         break;
 
-    case WM_MOUSEWHEEL: {
-        if (!g_popupClosing && MaxScroll() > 0.0f) {
-            float notches = (float)GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA;
-            g_scrollTarget -= notches * SCROLL_WHEEL_STEP;
+    case WM_INPUT: {
+        g_dbgInputAny++;
+        UINT size = 0;
+        GetRawInputData((HRAWINPUT)lParam, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER));
+        if (size > 0 && size <= 256) {
+            BYTE buf[256];
+            if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, buf, &size,
+                    sizeof(RAWINPUTHEADER)) == size) {
+                RAWINPUT* ri = (RAWINPUT*)buf;
+                if (ri->header.dwType == RIM_TYPEMOUSE &&
+                    ri->data.mouse.usButtonFlags != 0) {
+                    g_dbgLastF = ri->data.mouse.usButtonFlags;
+                }
+                if (ri->header.dwType == RIM_TYPEMOUSE &&
+                    (ri->data.mouse.usButtonFlags & RI_MOUSE_WHEEL)) {
+                    g_dbgRaw++;
+                    POINT pt = {};
+                    GetCursorPos(&pt);
+                    RECT rc = {};
+                    GetWindowRect(hwnd, &rc);
+                    // Lewati bila hook sudah menangani event yang sama
+                    if (PtInRect(&rc, pt) && GetTickCount64() - g_lastHookTick > 100) {
+                        ApplyWheel((int)(short)ri->data.mouse.usButtonData);
+                    }
+                }
+            }
+        }
+        return DefWindowProcW(hwnd, message, wParam, lParam); // wajib untuk WM_INPUT
+    }
+
+    case WM_POPUP_WHEEL:
+        g_dbgMsg++;
+        ApplyWheel((int)(short)wParam);
+        return 0;
+
+    case WM_VSCROLL: {
+        g_dbgScrl++;
+        float step = 0.0f;
+        switch (LOWORD(wParam)) {
+        case SB_LINEUP:   step = -SCROLL_KEY_STEP; break;
+        case SB_LINEDOWN: step = SCROLL_KEY_STEP; break;
+        case SB_PAGEUP:   step = -VIEW_HEIGHT * 0.9f; break;
+        case SB_PAGEDOWN: step = VIEW_HEIGHT * 0.9f; break;
+        }
+        if (step != 0.0f && !g_popupClosing && MaxScroll() > 0.0f) {
+            g_scrollTarget += step;
             ClampScroll();
             g_scrollShow = 1.0f;
             StartAnim();
         }
         return 0;
     }
+
+    case WM_POINTERDOWN:
+    case WM_POINTERUPDATE:
+    case WM_POINTERUP:
+        if (HandleTouchpadPointer(message, wParam)) {
+            // Konsumsi semua pesan dalam stream touchpad yang kita proses agar
+            // DefWindowProc tidak mengubahnya lagi menjadi mouse-wheel kedua.
+            return 0;
+        }
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+
+    case 0x024E: // WM_POINTERWHEEL (roda lewat pointer message, mis. touchpad presisi)
+        g_dbgPtr++;
+        ApplyWheel((int)GET_WHEEL_DELTA_WPARAM(wParam));
+        return 0;
+
+    case WM_MOUSEWHEEL:
+        g_dbgNative++;
+        ApplyWheel((int)GET_WHEEL_DELTA_WPARAM(wParam));
+        return 0;
 
     case WM_MOUSELEAVE:
         g_mouseIn = false;
@@ -1905,6 +2214,11 @@ static LRESULT CALLBACK PopupWndProc(
         return 0;
 
     case WM_LBUTTONUP: {
+        bool wasDrag = g_dragMoved;
+        g_dragging = false;
+        g_dragMoved = false;
+        if (GetCapture() == hwnd) ReleaseCapture();
+        if (wasDrag) return 0; // jangan anggap sebagai klik link/tombol tutup
         int x = GET_X_LPARAM(lParam);
         int y = GET_Y_LPARAM(lParam);
         if (IsCloseHit(x, y)) {
@@ -1918,6 +2232,19 @@ static LRESULT CALLBACK PopupWndProc(
         }
         return 0;
     }
+
+    case WM_LBUTTONDOWN:
+        g_dragging = true;
+        g_dragMoved = false;
+        g_dragStartY = GET_Y_LPARAM(lParam);
+        g_dragStartScroll = g_scrollTarget;
+        SetFocus(hwnd);
+        SetCapture(hwnd);
+        return 0;
+
+    case WM_CAPTURECHANGED:
+        g_dragging = false;
+        return 0;
 
     case WM_KEYDOWN:
         if (wParam == VK_ESCAPE) {
@@ -1954,6 +2281,8 @@ static void ShowPopup() {
         g_popupClosing = false;
         ShowWindow(g_popupWindow, SW_SHOWNORMAL);
         SetForegroundWindow(g_popupWindow);
+        SetFocus(g_popupWindow);
+        InstallPopupMouseHook();
         StartAnim();
         return;
     }
@@ -1997,6 +2326,8 @@ static void ShowPopup() {
     g_scrollCur = 0.0f;
     g_scrollTarget = 0.0f;
     g_scrollShow = MaxScroll() > 0.0f ? 1.0f : 0.0f;
+    g_dragging = false;
+    g_dragMoved = false;
     for (int i = 0; i < MAX_ACCOUNTS; i++) {
         g_linkHoverT[i] = 0.0f;
         g_popupDispS[i] = 0.0f;
@@ -2016,8 +2347,21 @@ static void ShowPopup() {
         return;
     }
 
+    memset(g_touchpadPointers, 0, sizeof(g_touchpadPointers));
+
+    // Opt-in ke Windows Precision Touchpad: gesture scroll dua jari akan
+    // diteruskan sebagai WM_POINTER ke popup ini. Pesan pointer yang tidak
+    // ditangani secara khusus tetap diteruskan ke DefWindowProc di bawah.
+    if (!SetPopupTouchpadCapability(g_popupWindow, true)) {
+        Trace(L"touchpad capability gagal; fallback mouse-wheel tetap aktif");
+    }
+
     ApplyGlassShape(g_popupWindow, POPUP_WIDTH, POPUP_HEIGHT, POPUP_RADIUS,
         POPUP_ACRYLIC_TINT);
+    
+    RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_INPUTSINK, g_popupWindow };
+    BOOL rok = RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    Trace(L"rawinput reg=%d err=%lu", rok ? 1 : 0, rok ? 0 : GetLastError());
 
     // Frame pertama digambar dengan alpha 0 (tak terlihat), lalu timer animasi
     // yang memunculkannya.
@@ -2025,6 +2369,8 @@ static void ShowPopup() {
     ShowWindow(g_popupWindow, SW_SHOWNORMAL);
     SyncBandWithTaskbar(g_popupWindow);
     SetForegroundWindow(g_popupWindow);
+    SetFocus(g_popupWindow);
+    InstallPopupMouseHook();
     StartAnim();
 }
 
@@ -2807,6 +3153,9 @@ static DWORD WINAPI UiThreadProc(void*) {
             DispatchMessageW(&msg);
         }
     }
+
+    // Lepas hook mouse sebelum window dihancurkan
+    RemovePopupMouseHook();
 
     if (g_popupWindow) {
         DestroyWindow(g_popupWindow);

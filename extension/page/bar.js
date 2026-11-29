@@ -84,7 +84,6 @@
     enabled: true,
     forecast: null,
     msgLeft: null,
-    paceMarker: true,
   };
   let host = null;
   let root = null;
@@ -145,8 +144,6 @@
         enabled: s.pageBar?.enabled !== false,
         forecast: s.forecast || null,
         msgLeft: s.msgLeft || null,
-        // Pace is always on now; the popup no longer exposes a toggle.
-        paceMarker: true,
       };
       if (!loaded) {
         // Nothing to show yet, or the login failed last time: ask for a reading
@@ -634,7 +631,7 @@
     fill.style.width = `${pct}%`;
     fill.style.background = colorFor(pct);
     track.append(fill);
-    if (pace !== null && state.paceMarker) {
+    if (pace !== null) {
       const tick = el('span', 'tick');
       tick.style.left = `${pace}%`;
       track.append(tick);

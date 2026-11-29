@@ -31,7 +31,8 @@ export const STRINGS = {
     refreshTitle: "Refresh usage data",
     orgSelectTitle: "Claude organization shown",
 
-    // Cards
+    // Dashboard sections and metrics
+    auto: "Auto",
     currentSession: "Current Session",
     weeklyAll: "Weekly · all models",
     weeklyIncludes: "Includes Fable 5, Opus, Sonnet & Haiku",
@@ -39,6 +40,19 @@ export const STRINGS = {
     dailyRoutineRuns: "Daily routine runs",
     extraCredits: "Extra credits",
     routineRuns: "Routine runs",
+    sessionWindow: "5-hour window",
+    remaining: "Remaining",
+    resets: "Resets",
+    model: "Model",
+    modelLimits: "Model limits",
+    utilization: "Utilization",
+    used: "Used",
+    daily: "Daily",
+    statusNormal: "Normal",
+    statusElevated: "Elevated",
+    statusCritical: "Critical",
+    statusAtLimit: "At limit",
+    statusUnknown: "No reading",
     fableWeekly: "Fable 5 weekly",
     opusWeekly: "Opus weekly",
     sonnetWeekly: "Sonnet weekly",
@@ -149,23 +163,48 @@ export const STRINGS = {
 
     // Options page
     optTitle: "Claude Monitor: Settings",
+    settingsEyebrow: "Claude Monitor / Settings",
+    settingsTitle: "Settings",
+    settingsIntro: "Alerts, integrations, and local history.",
+    localOnly: "Local only",
     optNotifications: "Notifications",
     optAlertMe: "Alert me when usage crosses a threshold",
+    optNotifHint:
+        "Alerts appear as Chrome notifications. The first alert asks for permission.",
+    optTestLabel: "Test delivery",
+    optTestHint:
+        "Send a sample alert to confirm Chrome notifications are working.",
+    optThresholds: "Usage thresholds",
     optWarn: "Warning threshold",
+    optWarnHint: "The usage level that triggers a warning alert.",
     optCrit: "Critical threshold",
+    optCritHint: "The usage level that triggers a critical alert.",
     optNotifHintReset:
         "Applies to the session, weekly and per-model caps. Each alert fires once per reset window, and once more when one of them resets after crossing the warning threshold.",
     optSendTest: "Send test notification",
     optOnClaude: "On claude.ai",
+    optIntegration: "Claude.ai integration",
+    optIntegrationDesc: "Optional usage bar on claude.ai.",
     optShowBar: "Show a usage bar above the chat box",
     optBarHint:
         "Off by default. Turning it on adds the scripting permission (Chrome already grants claude.ai through the usage endpoints). The bar extracts only the usage figures Claude attaches to each reply; it never stores or sends your messages. On the Free plan this is the only place your limits appear.",
     optHistory: "History",
+    optUsageHistory: "Usage history",
+    optHistoryDesc: "Local samples, retention, and export.",
     optKeepFor: "Keep history for",
     optDays: "$P1$ days",
     optSnapshots: "Stored snapshots",
     optHistoryHint:
         "Usage, paid spend and prepaid balance are recorded locally on every successful refresh, roughly once every 10 minutes. The history is stored only in this browser. In the export, a missing value stays empty: it means the data was unavailable, not zero.",
+    optData: "Data export & management",
+    optDataDesc: "Export or clear the samples stored in this browser.",
+    optExport: "Export history",
+    optExportHint: "Download every stored sample as JSON or CSV.",
+    optClear: "Clear stored history",
+    optClearHint:
+        "Removes all samples from this browser. This cannot be undone.",
+    optDataHint:
+        "A missing value in an export means the reading was unavailable, not zero.",
     optExportJson: "Export JSON",
     optExportCsv: "Export CSV",
     optClearHistory: "Clear history",
@@ -178,6 +217,7 @@ export const STRINGS = {
 
     // New in this build: the native bridge profile.
     optBridge: "Windows widget bridge",
+    optBridgeDesc: "Write this profile's snapshot to the local bridge.",
     optBridgeProfile: "Profile ID",
     optBridgeHint:
         "The extension writes this profile's snapshot to the local Rust bridge. The Windows widget reads account-1.json, account-2.json and account-3.json, so use account-1, account-2 or account-3. Nothing is sent anywhere except the bridge running on this PC.",

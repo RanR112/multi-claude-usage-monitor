@@ -3,7 +3,8 @@
 A clean MV3 rebuild of the browser extension in `vendor/claude-monitor-browser-extension/`.
 It keeps the old extension's usage metrics (sparklines, pace marker, forecasts,
 messages-left estimate, notifications, history export) with one fixed UI:
-classic layout, orange theme. It adds one local integration: a profile ID for
+a light Swiss-editorial dashboard with a numeric session hero, a navy weekly
+band and a compact model ledger. It adds one local integration: a profile ID for
 the Rust native-messaging bridge that feeds the Windows widget.
 
 No dependencies, no framework, no build step. Load it unpacked.
@@ -16,7 +17,7 @@ No dependencies, no framework, no build step. Load it unpacked.
 | `background.js` | Service worker: polling, refresh flow, message routing, badge/history/bridge orchestration. |
 | `lib/constants.js` | Shared constants (intervals, thresholds, endpoint paths, native host name). |
 | `lib/store.js` | Promise wrappers over `chrome.storage.local`. |
-| `lib/strings.js` | English copy, verbatim from the old `_locales/en/messages.json`. |
+| `lib/strings.js` | English copy for the popup, settings, welcome page and alerts. |
 | `lib/format.js` | Date, duration and currency formatting (`en-US`). |
 | `lib/plan.js` | Plan label and per-model sub-cap derivation from the org payload. |
 | `lib/usage.js` | API payload → stored shape, normalization, sanitization, stream settlement. |
@@ -29,8 +30,9 @@ No dependencies, no framework, no build step. Load it unpacked.
 | `lib/notify.js` | Threshold alerts and reset alarms. |
 | `lib/pagescripts.js` | Registers/unregisters the optional claude.ai content scripts. |
 | `lib/native.js` | Sends one snapshot to the native bridge, with `chromeEmail`. |
-| `popup.html` / `popup.css` / `popup.js` | The popup: classic layout, orange theme, cards, sparklines, pace. |
-| `options.html` / `options.js` | Notifications, on-page bar, bridge profile, history/export. |
+| `theme.css` | Shared design tokens, reset, focus states and button primitives. |
+| `popup.html` / `popup.css` / `popup.js` | The popup: session hero, weekly band, model ledger, sparklines, pace. |
+| `options.html` / `options.css` / `options.js` | Notifications, thresholds, on-page bar, bridge profile, history/export. |
 | `welcome.html` / `welcome.js` | First-install page: bridge profile ID, default `account-1`. |
 | `page/stream.js` | MAIN-world reader for limits attached to claude.ai replies. |
 | `page/bar.js` | Optional on-page usage strip / floating pill. |
@@ -42,9 +44,15 @@ No dependencies, no framework, no build step. Load it unpacked.
 
 1. Open `chrome://extensions`, enable **Developer mode**.
 2. **Load unpacked** → select this `extension/` folder.
-3. Note the extension ID (needed for the native bridge).
-4. Open the extension's **Settings** to grant notifications and, optionally,
+3. On first install, a **Welcome** tab opens. Set the bridge **Profile ID**
+   (default `account-1`) and save.
+4. Note the extension ID (needed for the native bridge).
+5. Open the extension's **Settings** to grant notifications and, optionally,
    the on-page bar.
+
+If the extension was already loaded before, reloading it counts as an update
+and does not reopen Welcome. Open `chrome-extension://<id>/welcome.html`
+manually, or remove and load it unpacked again.
 
 ## Permissions and why
 
@@ -132,7 +140,7 @@ outside this extension.
 ## Manual test
 
 1. Sign in to `https://claude.ai` in Chrome.
-2. Open the popup: plan badge, session/weekly cards, reset countdowns.
+2. Open the popup: plan badge, session hero, weekly band, reset countdowns.
 3. Wait for a refresh (or click refresh): the footer timestamp updates.
 4. Open Settings: thresholds save, test notification appears (after granting).
 5. Enable the on-page bar: open `https://claude.ai`, the strip appears above
@@ -140,8 +148,8 @@ outside this extension.
    reply.
 6. On first install, the welcome tab opens with Profile ID `account-1`; save it
    or change it to `account-2`/`account-3`. The popup itself has no theme,
-   layout, trend-line or pace-marker controls: classic/orange and both features
-   are always on.
+   layout, trend-line or pace-marker controls: the light editorial layout and
+   both features are always on.
 7. History: wait for a second sample, export JSON/CSV, clear history.
 8. Bridge: set Profile ID to `account-1`, trigger a refresh, then check
    `%LOCALAPPDATA%\Claude Usage Monitor\account-1.json`.
@@ -158,8 +166,9 @@ It redirects `LOCALAPPDATA` into `extension/tests/tmp/`, sends real frames to
 
 ## Known limitations
 
-- Visual rendering was **not** tested in a browser in this environment; the
-  layout is a static port of the old CSS/HTML and should be checked manually.
+- Visual rendering of the popup and settings page was checked headlessly at
+  400 px and at 390/620/900 px. The live extension still needs a manual pass in
+  Chrome for real account data, permissions and native-bridge behavior.
 - The Free-plan path depends on claude.ai's reply format; if Anthropic changes
   it, the page-world reader needs updating.
 - The bridge profile ID only changes where the file is written; the widget

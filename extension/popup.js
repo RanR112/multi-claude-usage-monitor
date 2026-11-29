@@ -43,6 +43,7 @@ const mainEl = $("main");
 const noDataEl = $("noData");
 const refreshBtn = $("refreshBtn");
 const lastUpdated = $("lastUpdated");
+const syncDot = document.querySelector(".sync-dot");
 const appVersionEl = $("appVersion");
 const planBadgeEl = $("planBadge");
 const orgSelect = $("orgSelect");
@@ -77,6 +78,8 @@ const sessionForecast = $("sessionForecast");
 const sessionMsgs = $("sessionMsgs");
 const sessionTick = $("sessionTick");
 const sessionRingTick = $("sessionRingTick");
+const sessionRemaining = $("sessionRemaining");
+const sessionStatus = $("sessionStatus");
 
 // Weekly
 const weeklyPct = $("weeklyPct");
@@ -86,6 +89,8 @@ const weeklyLabel = $("weeklyLabel");
 const weeklyForecast = $("weeklyForecast");
 const weeklyTick = $("weeklyTick");
 const weeklyRingTick = $("weeklyRingTick");
+const weeklyRemaining = $("weeklyRemaining");
+const weeklyStatus = $("weeklyStatus");
 
 // Sparklines
 const sessionSpark = $("sessionSpark");
@@ -142,6 +147,8 @@ const fetchFailBanner = $("fetchFailBanner");
 const fetchFailSubtitle = $("fetchFailSubtitle");
 const retryBtn = $("retryBtn");
 const cardsEl = $("cards");
+const modelsSection = $("modelsSection");
+const modelHead = $("modelHead");
 
 // Ring gauges (classic layout)
 const sessionRing = $("sessionRing");
@@ -165,6 +172,33 @@ function applyColor(pctEl, barEl, pct) {
     pctEl.classList.toggle(c, c === cls);
     barEl.classList.toggle(c, c === cls);
   });
+}
+
+// A short, readable state next to the section title. The colour stays in the
+// data (green/amber/red); the words make the state available without colour.
+function setStatus(el, pct) {
+  if (!el) return;
+  const known = Number.isFinite(pct);
+  const cls = known ? colorClass(pct) : "";
+  ["green", "yellow", "red"].forEach((c) =>
+    el.classList.toggle(c, known && c === cls),
+  );
+  if (!known) el.textContent = msg("statusUnknown");
+  else if (pct >= 100) el.textContent = msg("statusAtLimit");
+  else if (pct >= 80) el.textContent = msg("statusCritical");
+  else if (pct >= 50) el.textContent = msg("statusElevated");
+  else el.textContent = msg("statusNormal");
+}
+
+// The API reports utilisation, so the remaining share is its complement. This
+// is still an estimate of capacity, not a token count.
+function setRemaining(el, pct) {
+  if (!el) return;
+  if (!Number.isFinite(pct)) {
+    el.textContent = "–";
+    return;
+  }
+  el.textContent = `${Math.max(0, 100 - Math.round(pct))}%`;
 }
 
 // Drive a ring gauge from a percentage. pathLength=100 means the dash value is
@@ -314,9 +348,13 @@ function render(data) {
     sessionPct.textContent = `${p}%`;
     sessionBar.style.width = `${p}%`;
     applyColor(sessionPct, sessionBar, sPct);
+    setStatus(sessionStatus, sPct);
+    setRemaining(sessionRemaining, sPct);
     setRing(sessionRing, sessionRingTxt, sPct, `${p}%`);
   } else {
     sessionPct.textContent = "–";
+    setStatus(sessionStatus, null);
+    setRemaining(sessionRemaining, null);
     setRing(sessionRing, sessionRingTxt, 0, "–");
   }
 
@@ -336,9 +374,13 @@ function render(data) {
     weeklyPct.textContent = `${p}%`;
     weeklyBar.style.width = `${p}%`;
     applyColor(weeklyPct, weeklyBar, wPct);
+    setStatus(weeklyStatus, wPct);
+    setRemaining(weeklyRemaining, wPct);
     setRing(weeklyRing, weeklyRingTxt, wPct, `${p}%`);
   } else {
     weeklyPct.textContent = "–";
+    setStatus(weeklyStatus, null);
+    setRemaining(weeklyRemaining, null);
     setRing(weeklyRing, weeklyRingTxt, 0, "–");
   }
 
@@ -361,15 +403,22 @@ function render(data) {
   renderSubCard("design", design, designCard, designPct, designBar, designReset, weekly?.resetTime);
 
   // Compact sub-caps hide their reset rows; one shared note covers them all.
+  const anySubcap = [fableCard, sonnetCard, opusCard, designCard].some(
+    (el) => el.style.display !== "none",
+  );
   if (subcapNote) {
-    const anySubcap = [fableCard, sonnetCard, opusCard, designCard].some(
-      (el) => el.style.display !== "none",
-    );
     subcapNote.style.display = anySubcap ? "block" : "none";
   }
+  if (modelHead) modelHead.style.display = anySubcap ? "" : "none";
 
   // ── Daily routine runs (count-based; shown whenever the API returns it) ─
   renderRoutineCard(routine);
+
+  // A plan with no per-model caps and no routine budget has no model ledger.
+  if (modelsSection) {
+    modelsSection.style.display =
+      anySubcap || routineOffered(routine) ? "" : "none";
+  }
 
   // ── Usage credits (mirrors claude.ai /usage) ─────────────────────────
   if (extraOffered(extra)) {
@@ -960,6 +1009,7 @@ function renderAuthState(authBackoff, fetchFailures, lastUpdatedTs) {
   staleBanner.style.display = authFailing ? "flex" : "none";
   if (fetchFailBanner)
     fetchFailBanner.style.display = fetchFailing ? "flex" : "none";
+  if (syncDot) syncDot.classList.toggle("error", authFailing || fetchFailing);
   cardsEl?.classList.toggle("dimmed", authFailing || fetchFailing);
   if (authFailing) staleSubtitle.textContent = subtitle;
   if (fetchFailing && fetchFailSubtitle) fetchFailSubtitle.textContent = subtitle;

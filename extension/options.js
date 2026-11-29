@@ -16,6 +16,10 @@ document.querySelectorAll("#retentionDays option").forEach((opt) => {
   opt.textContent = msg("optDays", opt.value);
 });
 
+const versionEl = document.getElementById("settingsVersion");
+const manifestVersion = chrome.runtime.getManifest?.().version;
+if (versionEl && manifestVersion) versionEl.textContent = `v${manifestVersion}`;
+
 const enabledEl = document.getElementById("notifEnabled");
 const warnEl = document.getElementById("warnAt");
 const critEl = document.getElementById("critAt");
