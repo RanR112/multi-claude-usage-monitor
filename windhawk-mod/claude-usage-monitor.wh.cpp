@@ -1,56 +1,83 @@
 // ==WindhawkMod==
 // @id              claude-usage-monitor
 // @name            Claude Usage Monitor
-// @description     Displays Claude account usage beside the Windows Start button (Windows 11 acrylic UI, animated)
-// @version         1.5.7
+// @description     Displays Claude account usage beside the Windows Start button (Windows 11 acrylic UI, animated, multiple themes)
+// @version         1.6.0
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Claude Usage Monitor
+
+Shows your Claude account usage right on the Windows 11 taskbar, next to the Start button.
+
+## Features
+
+- A compact taskbar indicator showing session usage for up to 3 accounts, with green, yellow, and red progress bars.
+- Click the indicator to open a popup with details for all accounts: session, weekly usage, and reset times.
+- Click an account name in the popup to open claude.ai in the matching Chrome profile.
+- The popup scrolls with the mouse wheel, drag, arrow keys, or a precision touchpad.
+- Automatically hides while a fullscreen app or game is running.
+- Smooth animations and 6 selectable themes.
+
+## Themes
+
+Window Acrylic, Midnight Solid, Frosted Light, Claude Warm, Neon Cyber, and Mono Flat.
+
+## Requirements
+
+- Windows 11.
+- A bridge or extension that writes usage data to
+  `%LOCALAPPDATA%\Claude Usage Monitor\account-N.json` (N = 1 to 16).
+
+## Settings
+
+- **Theme**: the visual theme of the indicator and popup.
+- **Dock left margin**: horizontal offset of the indicator from the left edge of the taskbar dock, in DIPs.
+
+## Notes
+
+This mod runs inside `explorer.exe`. Theme changes apply instantly without restarting explorer.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- THEME: windowsAcrylic
+  $name: Theme
+  $description: Visual theme of the indicator and the popup.
+  $options:
+  - windowsAcrylic: Window Acrylic
+  - midnightSolid: Midnight Solid
+  - frostedLight: Frosted Light
+  - claudeWarm: Claude Warm
+  - neonCyber: Neon Cyber
+  - monoFlat: Mono Flat
+- DOCK_LEFT_MARGIN: 170
+  $name: Dock left margin
+  $description: Horizontal offset from the left edge of the taskbar dock, in DIPs.
+- CHAT: ""
+  $name: Chat
+  $description: Choose where you want to start your chat. fill with your claude chat id (leave it blank for new chat)
+- MESSAGE: ""
+  $name: Message
+  $description: Start chat with a embedded chat (deafult "hello")
+*/
+// ==/WindhawkModSettings==
 
 // Versi ini berjalan DI DALAM explorer.exe (bukan tool-mod terpisah), supaya
 // window indikator bisa memakai z-order band yang sama dengan taskbar.
 // Dengan begitu indikator tidak tertutup panel Start / Wi-Fi / Notifikasi.
 //
-// v1.2.0 - Animasi:
-//  * Indikator: fade + slide saat muncul, highlight hover halus, efek "press",
-//    angka count-up, bar & warna berubah mulus saat data berubah.
-//  * Popup: fade + slide saat buka/tutup (bisa dibalik di tengah jalan),
-//    baris akun masuk bergantian (stagger), bar terisi dari 0, hover pada
-//    baris dan tombol tutup.
-//  * Timer animasi hanya jalan saat ada yang bergerak (hemat CPU).
+// v1.6.0 - Sistem tema:
+//  * Semua warna/bentuk dipindah ke struct Theme. Tema dipilih lewat dropdown
+//    di setting (THEME). Tema "Window Acrylic" = tampilan asli (tidak diubah).
+//  * Ganti tema langsung berlaku tanpa restart explorer.
 //
-// v1.5.1 - Perbaikan scroll popup:
-//  * Roda mouse sekarang ditangkap lewat hook WH_MOUSE_LL selama popup terbuka,
-//    sehingga tidak bergantung pada keyboard focus (SetForegroundWindow sering
-//    gagal untuk window di band taskbar).
-//  * SetFocus dipanggil supaya tombol panah / PgUp / PgDn juga bekerja.
-//
-// v1.5.2 - Scroll popup:
-//  * Drag (tahan klik kiri lalu geser) untuk scroll.
-//  * Hook roda mouse dipindah ke thread khusus (tidak kena timeout), hMod benar.
-//  * Cadangan: Raw Input (WM_INPUT) dan WM_POINTERWHEEL.
-//  * Teks debug di bawah popup (hitungan event) untuk diagnosis.
-//
-// v1.5.3 - Diagnosis roda:
-//  * Mencatat setiap ID pesan baru yang diterima popup ke trace (sekali per ID).
-//  * Menampilkan wParam hook terakhir (W) dan flag Raw Input terakhir (F).
-//  * Handler WM_VSCROLL (driver mouse yang mengubah roda jadi pesan scrollbar).
-//
-// v1.5.7 - Versi bersih:
-//  * Menonaktifkan seluruh penulisan log ke claude-usage-trace.txt.
-//  * Menghapus pencatatan diagnostik WM_POINTER yang sangat verbose.
-//
-// v1.5.5 - Diagnosis Precision Touchpad:
-//  * Mencatat setiap WM_POINTER yang benar-benar masuk, termasuk deviceType
-//    dari GetCurrentInputMessageSource, bukan hanya ID pesan pertama.
-//  * Melepas pemanggilan unregister di WM_DESTROY karena HWND sudah memasuki
-//    fase penghancuran; registrasi window mengikuti lifetime HWND.
-//
-// v1.5.4 - Precision Touchpad:
-//  * Popup didaftarkan sebagai touchpad-capable agar Windows mengirim WM_POINTER
-//    untuk gesture dua jari, bukan hanya mengandalkan emulasi mouse wheel.
-//  * Registrasi memakai ordinal User32 secara dinamis agar tetap bisa dikompilasi
-//    dengan SDK Windhawk yang belum mendeklarasikan API tersebut.
+// v1.5.x - Animasi, scroll popup (hook roda mouse, drag, Precision Touchpad),
+//          logging dinonaktifkan.
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -99,11 +126,10 @@ static constexpr int INDICATOR_WIDTH = 224;
 static constexpr int INDICATOR_LOGO_AREA = 32; // lebar area logo di kiri
 static constexpr int INDICATOR_DOTS_AREA = 28; // lebar area titik tiga di kanan
 static constexpr int INDICATOR_HEIGHT = 30;
-// Diameter sudut (px). 16 = radius 8px, sama dengan flyout Windows 11.
-static constexpr int INDICATOR_DIAMETER = 20;
 // Left edge of the dock = Taskbar.TaskbarFrame left margin set in Taskbar Styler
 // (in DIPs, scaled by DPI at runtime). Keep in sync with Margin=120,0,$DockMargin,0
-static constexpr int DOCK_LEFT_MARGIN = 170;
+// Updated atomically when the Windhawk setting changes.
+static volatile LONG g_dockLeftMargin = 170;
 // Space between the dock's left edge and the indicator
 static constexpr int DOCK_INNER_PAD = 25;
 static constexpr int POPUP_WIDTH = 344;
@@ -301,14 +327,13 @@ static int LinkAt(int x, int y) {
     return k;
 }
 
-// Logging trace dinonaktifkan pada versi rilis agar file %TEMP%\claude-usage-trace.txt
-// tidak terus bertambah. Pemanggilan Trace yang tersisa dipertahankan sebagai no-op
-// supaya bagian lain dari kode tidak perlu diubah.
+// Logging trace dinonaktifkan pada versi rilis. Pemanggilan Trace dipertahankan
+// sebagai no-op supaya bagian lain dari kode tidak perlu diubah.
 static void Trace(const wchar_t* fmt, ...) {
     (void)fmt;
 }
 
-static wchar_t g_status[160] = L"Belum dibaca";
+static wchar_t g_status[160] = L"Not read yet";
 
 // Simpan status terakhir (tampil di popup) dan catat ke file kalau berubah.
 static void SetStatus(const wchar_t* fmt, ...) {
@@ -432,21 +457,123 @@ static void SyncBandWithTaskbar(HWND target) {
 }
 
 // ------------------------------------------------------------
-// Tema Windows 11 (akrilik + Fluent), digambar dengan GDI+ ke layered window
+// Tema (akrilik + Fluent), digambar dengan GDI+ ke layered window
 // ------------------------------------------------------------
-
-// true  : blur akrilik DWM di belakang panel (tepi memakai region membulat).
-// false : panel transparan tanpa blur.
-static constexpr bool USE_BLUR = true;
 
 static void RenderIndicator();
 static void RenderPopup();
 
-// Warna teks mengikuti token Fluent: primer 100%, sekunder ~78%, tersier ~54%.
-static const Color kClaudeOrange(255, 217, 119, 87);
-static const Color kTextPrimary(255, 255, 255, 255);
-static const Color kTextSecondary(200, 255, 255, 255);
-static const Color kTextDim(140, 255, 255, 255);
+// ---- Sistem tema ----
+struct Theme {
+    const wchar_t* id;       // harus sama dengan key di $options
+    bool blur;               // blur akrilik DWM di belakang popup
+    DWORD acrylicTint;       // AABBGGRR
+    Color panelFill;         // isian popup (ARGB)
+    int sheen;               // kilap atas (0 = mati)
+    int rim;                 // alpha border popup
+    Color glow;              // cahaya sudut kanan-bawah (alpha 0 = mati)
+    int popupDiameter;       // diameter sudut popup (px)
+    int indicatorDiameter;   // diameter sudut indikator (px)
+    int cornerPref;          // DWM: 1 = persegi, 2 = bulat, 3 = bulat kecil
+    Color indicatorIdle;     // latar indikator saat idle (alpha dipakai)
+    int hoverAlpha;          // tambahan alpha latar indikator saat hover
+    Color textPrimary, textSecondary, textDim;
+    Color accent;            // warna aksen (link & logo cadangan)
+    Color track;             // track bar progres
+    Color sep;               // RGB pemisah / border / scrollbar
+    Color hoverFill;         // RGB highlight hover
+    Color usageLow, usageMid, usageHigh;
+    float barRound;          // 1 = bar bulat penuh, 0 = persegi
+};
+
+static const Theme kThemes[] = {
+    // 0. Window Acrylic - tema asli, nilai TIDAK diubah
+    { L"windowsAcrylic", true, 0x1A2E1F18, Color(34, 14, 22, 38), 0, 46,
+      Color(0, 217, 119, 87), 16, 20, 2,
+      Color(2, 255, 255, 255), 20,
+      Color(255, 255, 255, 255), Color(200, 255, 255, 255), Color(140, 255, 255, 255),
+      Color(255, 217, 119, 87), Color(46, 255, 255, 255),
+      Color(255, 255, 255, 255), Color(255, 255, 255, 255),
+      Color(255, 76, 201, 130), Color(255, 245, 178, 56), Color(255, 239, 83, 80),
+      1.0f },
+
+    // 1. Midnight Solid - gelap pekat, tanpa blur, aksen biru
+    { L"midnightSolid", false, 0, Color(238, 16, 18, 28), 10, 40,
+      Color(0, 0, 0, 0), 16, 20, 2,
+      Color(120, 16, 18, 28), 60,
+      Color(255, 255, 255, 255), Color(190, 255, 255, 255), Color(130, 255, 255, 255),
+      Color(255, 120, 160, 255), Color(60, 255, 255, 255),
+      Color(255, 255, 255, 255), Color(255, 255, 255, 255),
+      Color(255, 80, 200, 140), Color(255, 240, 185, 70), Color(255, 240, 90, 100),
+      1.0f },
+
+    // 2. Frosted Light - akrilik terang, teks gelap
+    { L"frostedLight", true, 0x80F2F2F2, Color(40, 255, 255, 255), 70, 28,
+      Color(0, 0, 0, 0), 16, 20, 2,
+      Color(205, 245, 245, 247), 40,
+      Color(255, 24, 24, 28), Color(200, 30, 30, 36), Color(150, 30, 30, 36),
+      Color(255, 193, 84, 52), Color(40, 0, 0, 0),
+      Color(255, 0, 0, 0), Color(255, 0, 0, 0),
+      Color(255, 34, 150, 86), Color(255, 205, 130, 10), Color(255, 214, 50, 50),
+      1.0f },
+
+    // 3. Claude Warm - cokelat hangat + cahaya oranye
+    { L"claudeWarm", true, 0x40121C2E, Color(60, 48, 26, 16), 14, 50,
+      Color(34, 217, 119, 87), 16, 20, 2,
+      Color(2, 255, 235, 220), 26,
+      Color(255, 255, 244, 236), Color(205, 250, 225, 210), Color(150, 240, 210, 190),
+      Color(255, 217, 119, 87), Color(50, 255, 225, 205),
+      Color(255, 255, 220, 200), Color(255, 255, 200, 170),
+      Color(255, 140, 204, 120), Color(255, 242, 176, 60), Color(255, 232, 86, 70),
+      1.0f },
+
+    // 4. Neon Cyber - ungu gelap, border cyan, aksen magenta, sudut tajam
+    { L"neonCyber", true, 0x701A060C, Color(70, 10, 6, 24), 0, 110,
+      Color(40, 255, 0, 200), 6, 6, 3,
+      Color(70, 10, 6, 24), 60,
+      Color(255, 235, 250, 255), Color(210, 160, 240, 255), Color(150, 120, 170, 200),
+      Color(255, 255, 45, 200), Color(55, 0, 229, 255),
+      Color(255, 0, 229, 255), Color(255, 0, 229, 255),
+      Color(255, 0, 255, 170), Color(255, 255, 230, 0), Color(255, 255, 40, 120),
+      0.3f },
+
+    // 5. Mono Flat - hitam datar, sudut persegi, hampir tanpa warna
+    { L"monoFlat", false, 0, Color(250, 18, 18, 18), 0, 40,
+      Color(0, 0, 0, 0), 0, 0, 1,
+      Color(235, 18, 18, 18), 20,
+      Color(255, 255, 255, 255), Color(200, 255, 255, 255), Color(130, 255, 255, 255),
+      Color(255, 255, 255, 255), Color(70, 255, 255, 255),
+      Color(255, 255, 255, 255), Color(255, 255, 255, 255),
+      Color(255, 235, 235, 235), Color(255, 235, 235, 235), Color(255, 255, 110, 110),
+      0.0f },
+};
+
+static volatile LONG g_themeIndex = 0;
+static const Theme* g_theme = &kThemes[0];
+static constexpr UINT WM_APPLY_THEME = WM_APP + 2;
+
+#define kClaudeOrange   (g_theme->accent)
+#define kTextPrimary    (g_theme->textPrimary)
+#define kTextSecondary  (g_theme->textSecondary)
+#define kTextDim        (g_theme->textDim)
+
+static Color WithA(const Color& c, int a) {
+    if (a < 0) a = 0;
+    if (a > 255) a = 255;
+    return Color((BYTE)a, c.GetR(), c.GetG(), c.GetB());
+}
+
+static int ReadThemeSetting() {
+    int idx = 0;
+    PCWSTR s = Wh_GetStringSetting(L"THEME");
+    if (s) {
+        for (int i = 0; i < (int)ARRAYSIZE(kThemes); i++) {
+            if (wcscmp(s, kThemes[i].id) == 0) { idx = i; break; }
+        }
+        Wh_FreeStringSetting(s);
+    }
+    return idx;
+}
 
 static void ApplyRoundedRegion(HWND hwnd, int width, int height, int diameter) {
     HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);
@@ -471,7 +598,7 @@ struct GlassCompositionData {
 
 using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, GlassCompositionData*);
 
-// tint: AABBGGRR. Biru-keabuan transparan supaya mirip Start menu.
+// tint: AABBGGRR.
 static void EnableGlassBlur(HWND hwnd, DWORD tint) {
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
     if (!user32) return;
@@ -497,13 +624,13 @@ static void EnableGlassBlur(HWND hwnd, DWORD tint) {
     Trace(L"blur: hwnd=%p ok=%d", (void*)hwnd, ok ? 1 : 0);
 }
 
-static void ApplyGlassShape(HWND hwnd, int w, int h, int diameter, DWORD tint) {
-    if (!USE_BLUR) return;
+static void ApplyGlassShape(HWND hwnd, int w, int h) {
+    const Theme& t = *g_theme;
+    if (!t.blur) return;
 
-    // Akrilik mengisi seluruh persegi window dan mengabaikan SetWindowRgn, itulah
-    // yang tampak sebagai "layer persegi" di sudut. Solusinya: minta DWM membulatkan
-    // sudut window (ikut memotong blur) dan matikan border bawaan DWM.
-    int cornerPref = 2;            // DWMWCP_ROUND
+    // Akrilik mengisi seluruh persegi window dan mengabaikan SetWindowRgn.
+    // Solusinya: minta DWM membulatkan sudut window dan matikan border bawaan DWM.
+    int cornerPref = t.cornerPref;
     HRESULT hr = DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/,
         &cornerPref, sizeof(cornerPref));
     DWORD noBorder = 0xFFFFFFFE;   // DWMWA_COLOR_NONE
@@ -511,9 +638,9 @@ static void ApplyGlassShape(HWND hwnd, int w, int h, int diameter, DWORD tint) {
 
     // Windows 10 / build lama tidak mendukung atribut di atas: pakai region.
     if (FAILED(hr)) {
-        ApplyRoundedRegion(hwnd, w, h, diameter);
+        ApplyRoundedRegion(hwnd, w, h, t.popupDiameter);
     }
-    EnableGlassBlur(hwnd, tint);
+    EnableGlassBlur(hwnd, t.acrylicTint);
 }
 
 static Color LerpColor(const Color& a, const Color& b, float t) {
@@ -525,11 +652,11 @@ static Color LerpColor(const Color& a, const Color& b, float t) {
         (BYTE)Lerp((float)a.GetB(), (float)b.GetB(), t));
 }
 
-// Warna sesuai tingkat pemakaian, berpindah mulus antar level (hijau -> kuning -> merah).
+// Warna sesuai tingkat pemakaian, berpindah mulus antar level (rendah -> sedang -> tinggi).
 static Color UsageColorF(float pct) {
-    const Color green(255, 76, 201, 130);
-    const Color amber(255, 245, 178, 56);
-    const Color red(255, 239, 83, 80);
+    const Color green = g_theme->usageLow;
+    const Color amber = g_theme->usageMid;
+    const Color red   = g_theme->usageHigh;
 
     if (pct <= 55.0f) return green;
     if (pct < 65.0f) return LerpColor(green, amber, (pct - 55.0f) / 10.0f);
@@ -689,14 +816,14 @@ static void DrawGlassPanel(
         g.FillRectangle(&b, r);
     }
 
-    // Cahaya hangat Claude dari sudut kanan bawah (opsional)
+    // Cahaya sudut kanan bawah (opsional, warna dari tema)
     if (warmGlow) {
         GraphicsPath glow;
         glow.AddEllipse(RectF(r.X + r.Width * 0.35f, r.Y + r.Height * 0.45f,
             r.Width * 0.9f, r.Height * 0.9f));
         PathGradientBrush pb(&glow);
-        pb.SetCenterColor(Color(30, 217, 119, 87));
-        Color edge(0, 217, 119, 87);
+        pb.SetCenterColor(g_theme->glow);
+        Color edge(0, g_theme->glow.GetR(), g_theme->glow.GetG(), g_theme->glow.GetB());
         INT count = 1;
         pb.SetSurroundColors(&edge, &count);
         g.FillPath(&pb, &glow);
@@ -706,10 +833,10 @@ static void DrawGlassPanel(
 
     // Border 1px: terang di atas, redup di bawah
     if (rim > 0) {
+        const Color& rc = g_theme->sep;
         LinearGradientBrush rb(
             PointF(r.X, r.Y), PointF(r.X, r.Y + r.Height),
-            Color((BYTE)rim, 255, 255, 255),
-            Color((BYTE)(rim / 3), 255, 255, 255));
+            WithA(rc, rim), WithA(rc, rim / 3));
         Pen pen(&rb, 1.0f);
         GraphicsPath rimPath;
         BuildRoundPath(rimPath,
@@ -719,16 +846,17 @@ static void DrawGlassPanel(
     }
 }
 
-// Bar progres gaya Win11: track tipis transparan, isi warna solid membulat.
+// Bar progres: track tipis transparan, isi warna solid. Kebulatan mengikuti tema.
 // `pct` berupa float supaya bisa digambar di nilai antara (animasi).
 static void DrawBar(Graphics& g, float x, float y, float w, float h, float pct, const Color& color) {
-    FillRound(g, RectF(x, y, w, h), h, Color(46, 255, 255, 255));
+    float rad = h * g_theme->barRound;
+    FillRound(g, RectF(x, y, w, h), rad, g_theme->track);
 
     if (pct <= 0.05f) return;
     if (pct > 100.0f) pct = 100.0f;
 
     float fillWidth = max(h, w * pct / 100.0f);
-    FillRound(g, RectF(x, y, fillWidth, h), h, color);
+    FillRound(g, RectF(x, y, fillWidth, h), rad, color);
 }
 
 // Menggambar lewat `paint` ke bitmap ARGB (premultiplied) lalu menampilkannya
@@ -1066,7 +1194,7 @@ static void DrawLogo(Graphics& g, float cx, float cy, float size, float angleDeg
 
     Bitmap* logo = GetLogo();
     if (!logo) {
-        // Cadangan bila decode gagal: titik oranye seperti sebelumnya
+        // Cadangan bila decode gagal: titik aksen
         FillRound(g, RectF(cx - s * 0.22f, cy - s * 0.22f, s * 0.44f, s * 0.44f),
             s * 0.44f, kClaudeOrange);
         return;
@@ -1283,7 +1411,7 @@ static bool RefreshUsageFromDatabase() {
         L"LOCALAPPDATA", localAppData, ARRAYSIZE(localAppData));
 
     if (!length || length >= ARRAYSIZE(localAppData)) {
-        SetStatus(L"LOCALAPPDATA tidak ditemukan");
+        SetStatus(L"LOCALAPPDATA was not found");
         return false;
     }
 
@@ -1376,13 +1504,13 @@ static bool RefreshUsageFromDatabase() {
     ClampScroll();
 
     if (found == 0) {
-        SetStatus(L"Belum ada file account-N.json");
+        SetStatus(L"No account-N.json files found");
     } else if (parsed == 0) {
-        SetStatus(L"%d file, parse gagal - %s", found, lastError);
+        SetStatus(L"%d file(s), parsing failed - %s", found, lastError);
     } else if (lastError[0]) {
-        SetStatus(L"OK %d/%d akun - %s", parsed, found, lastError);
+        SetStatus(L"OK %d/%d accounts - %s", parsed, found, lastError);
     } else {
-        SetStatus(L"OK: %d akun terbaca", parsed);
+        SetStatus(L"OK: %d account(s) loaded", parsed);
     }
 
     if (changed) {
@@ -1422,7 +1550,7 @@ static int EffectiveWeekly(const AccountUsage& a) {
     return IsResetPassed(a.weeklyResetTime) ? 0 : a.weekly;
 }
 
-// Contoh hasil: "2h 3j" (hari, jam), "1j 12m" (jam, menit), "35m", "<1m".
+// Contoh hasil: "2d 3h" (hari, jam), "1h 12m" (jam, menit), "35m", "<1m".
 static void FormatRemaining(long long resetMs, wchar_t* out, size_t count) {
     if (resetMs <= 0) {
         StringCchCopyW(out, count, L"--");
@@ -1443,19 +1571,15 @@ static void FormatRemaining(long long resetMs, wchar_t* out, size_t count) {
     int minutes = (int)((seconds % 3600) / 60);
 
     if (days > 0) {
-        StringCchPrintfW(out, count, L"%dh %dj", days, hours);
+        StringCchPrintfW(out, count, L"%dd %dh", days, hours);
     } else if (hours > 0) {
-        StringCchPrintfW(out, count, L"%dj %dm", hours, minutes);
+        StringCchPrintfW(out, count, L"%dh %dm", hours, minutes);
     } else if (minutes > 0) {
         StringCchPrintfW(out, count, L"%dm", minutes);
     } else {
         StringCchCopyW(out, count, L"<1m");
     }
 }
-
-// ------------------------------------------------------------
-// Popup window
-// ------------------------------------------------------------
 
 // ------------------------------------------------------------
 // Buka claude.ai di profil Chrome yang sesuai
@@ -1595,24 +1719,19 @@ static void OpenClaudeForAccount(int slot) {
     }
 }
 
-static constexpr int POPUP_RADIUS = 16; // diameter sudut (px) = radius 8px
-// ---- Pengaturan tema (ubah di sini untuk menyetel tampilan) ----
-// Tint blur popup (AABBGGRR). Byte pertama = ketebalan tint: 0x00 hampir bening,
-// 0x40 cukup pekat. Referensi taskbar kamu: tint 0, luminosity 0.05 -> sangat tipis.
-static constexpr DWORD POPUP_ACRYLIC_TINT = 0x1A2E1F18;
-// Lapisan gelap tambahan yang digambar sendiri (alpha 0-255) agar teks tetap terbaca.
-static constexpr int POPUP_FILL_ALPHA = 34;
+// ------------------------------------------------------------
+// Popup window
+// ------------------------------------------------------------
 
 static bool IsCloseHit(int x, int y) {
     return x >= POPUP_WIDTH - 48 && x <= POPUP_WIDTH - 8 && y >= 6 && y <= 46;
 }
 
-// ---- Hook roda mouse (v1.5.1) ----
+// ---- Hook roda mouse ----
 // WM_MOUSEWHEEL hanya dikirim ke window yang punya keyboard focus. Popup berada
 // di band z-order taskbar sehingga SetForegroundWindow sering tidak memberi focus,
 // dan roda mouse tidak pernah sampai ke PopupWndProc. Hook low-level ini
 // menangkap roda mouse selama popup terbuka tanpa bergantung pada focus.
-// Hook dipasang & dilepas di thread UI (thread yang punya message loop).
 static void EnablePerMonitorDpi(); // forward declaration (didefinisikan di bawah)
 
 static HHOOK g_mouseHook = nullptr;
@@ -1825,14 +1944,15 @@ static void RemovePopupMouseHook() {
 }
 
 static void PaintPopupContent(Graphics& g, int w, int h) {
-    // Radius sudut mengikuti DPI agar sama dengan pembulatan DWM (8px x skala)
+    // Radius sudut mengikuti DPI agar sama dengan pembulatan DWM
     UINT popupDpi = g_popupWindow ? GetDpiForWindow(g_popupWindow) : 96;
     if (!popupDpi) popupDpi = 96;
-    float popupDiameter = POPUP_RADIUS * (float)popupDpi / 96.0f;
+    float popupDiameter = g_theme->popupDiameter * (float)popupDpi / 96.0f;
 
-    // Badan akrilik: tint biru-keabuan transparan
+    // Badan panel (tint transparan sesuai tema)
     DrawGlassPanel(g, RectF(0, 0, (REAL)w, (REAL)h), popupDiameter,
-        Color(POPUP_FILL_ALPHA, 14, 22, 38), 0, 46, false);
+        g_theme->panelFill, g_theme->sheen, g_theme->rim,
+        g_theme->glow.GetA() > 0);
 
     float el = g_popupElapsed;
 
@@ -1858,7 +1978,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
 
         if (ch > 0.01f) {
             FillRound(g, RectF(cx - 14, cy - 14, 28, 28), 10,
-                Color((BYTE)(30 * ch), 255, 255, 255));
+                WithA(g_theme->hoverFill, (int)(30 * ch)));
         }
 
         Color xColor = LerpColor(kTextSecondary, kTextPrimary, ch);
@@ -1873,14 +1993,14 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
 
     // Garis pemisah header
     {
-        Pen sep(Color((BYTE)(30 * headerP), 255, 255, 255), 1.0f);
+        Pen sep(WithA(g_theme->sep, (int)(30 * headerP)), 1.0f);
         g.DrawLine(&sep, 16.0f, 47.0f, (REAL)w - 16.0f, 47.0f);
     }
     g_alphaScale = 1.0f;
 
     if (g_visibleCount == 0) {
         g_alphaScale = EaseOutCubic((el - 0.10f) / 0.30f);
-        DrawTxt(g, L"Belum ada data akun", 16, ROW_TOP + 20, (REAL)w - 32, 24,
+        DrawTxt(g, L"No account data yet", 16, ROW_TOP + 20, (REAL)w - 32, 24,
             kTextDim, 13, false, 1);
         g_alphaScale = 1.0f;
     }
@@ -1911,19 +2031,18 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         float rh = EaseOutCubic(g_rowHoverT[k]);
         if (rh > 0.01f) {
             FillRound(g, RectF(10.0f, top + 2.0f, (REAL)w - 20.0f, ROW_HEIGHT - 6.0f), 12,
-                Color((BYTE)(16 * rh), 255, 255, 255));
+                WithA(g_theme->hoverFill, (int)(16 * rh)));
         }
 
         // Tanpa kotak kartu: tiap akun dipisah garis tipis, seperti daftar di Start menu
         if (k < g_visibleCount - 1) {
-            Pen sep(Color((BYTE)(26 * p), 255, 255, 255), 1.0f);
+            Pen sep(WithA(g_theme->sep, (int)(26 * p)), 1.0f);
             g.DrawLine(&sep, 20.0f, top + 95.0f, (REAL)w - 20.0f, top + 95.0f);
         }
 
         float left = 22.0f;
         float inner = (REAL)w - 44.0f;
 
-        // Nama akun
         // Nama akun + ikon open-link. Bisa diklik: membuka claude.ai/new di profil
         // Chrome yang sesuai.
         {
@@ -1961,7 +2080,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         if (!a.hasData) {
             DrawTxt(g, L"--", left, top + 8, inner, 24, kTextDim, 20, true, 2);
             DrawBar(g, left, top + 50, inner, 4, 0, kTextDim);
-            DrawTxt(g, L"Menunggu data akun...", left, top + 58, inner, 20,
+            DrawTxt(g, L"Waiting for account data...", left, top + 58, inner, 20,
                 kTextDim, 12, false, 0);
 
             g.ResetTransform();
@@ -1988,18 +2107,18 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
 
         // Baris sesi
         wchar_t line[64];
-        DrawTxt(g, L"Sesi", left, top + 34, 90, 16, kTextSecondary, 12, false, 0);
+        DrawTxt(g, L"Session", left, top + 34, 90, 16, kTextSecondary, 12, false, 0);
         if (sessionReset[0]) {
-            StringCchPrintfW(line, ARRAYSIZE(line), L"reset %s", sessionReset);
+            StringCchPrintfW(line, ARRAYSIZE(line), L"Resets in %s", sessionReset);
             DrawTxt(g, line, left, top + 34, inner, 16, kTextDim, 12, false, 2);
         }
         DrawBar(g, left, top + 52, inner, 4, sessionVal, sessionColor);
 
         // Baris mingguan
-        StringCchPrintfW(line, ARRAYSIZE(line), L"Mingguan  %d%%", weeklyShown);
+        StringCchPrintfW(line, ARRAYSIZE(line), L"Weekly  %d%%", weeklyShown);
         DrawTxt(g, line, left, top + 62, 140, 16, kTextSecondary, 12, false, 0);
         if (weeklyReset[0]) {
-            StringCchPrintfW(line, ARRAYSIZE(line), L"reset %s", weeklyReset);
+            StringCchPrintfW(line, ARRAYSIZE(line), L"Resets in %s", weeklyReset);
             DrawTxt(g, line, left, top + 62, inner, 16, kTextDim, 12, false, 2);
         }
         DrawBar(g, left, top + 80, inner, 4, weeklyVal, weeklyColor);
@@ -2017,7 +2136,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         float thumbH = max(24.0f, trackH * VIEW_HEIGHT / ContentHeight());
         float thumbY = ROW_TOP + 4.0f + (trackH - thumbH) * (g_scrollCur / maxScroll);
         FillRound(g, RectF((REAL)w - 7.0f, thumbY, 3.0f, thumbH), 3.0f,
-            Color((BYTE)(90 * Clamp01(g_scrollShow)), 255, 255, 255));
+            WithA(g_theme->sep, (int)(90 * Clamp01(g_scrollShow))));
     }
 
     // Status di bawah
@@ -2343,22 +2462,20 @@ static void ShowPopup() {
     );
 
     if (!g_popupWindow) {
-        SetStatus(L"Popup gagal dibuat (%lu)", GetLastError());
+        SetStatus(L"Failed to create popup (%lu)", GetLastError());
         return;
     }
 
     memset(g_touchpadPointers, 0, sizeof(g_touchpadPointers));
 
     // Opt-in ke Windows Precision Touchpad: gesture scroll dua jari akan
-    // diteruskan sebagai WM_POINTER ke popup ini. Pesan pointer yang tidak
-    // ditangani secara khusus tetap diteruskan ke DefWindowProc di bawah.
+    // diteruskan sebagai WM_POINTER ke popup ini.
     if (!SetPopupTouchpadCapability(g_popupWindow, true)) {
         Trace(L"touchpad capability gagal; fallback mouse-wheel tetap aktif");
     }
 
-    ApplyGlassShape(g_popupWindow, POPUP_WIDTH, POPUP_HEIGHT, POPUP_RADIUS,
-        POPUP_ACRYLIC_TINT);
-    
+    ApplyGlassShape(g_popupWindow, POPUP_WIDTH, POPUP_HEIGHT);
+
     RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_INPUTSINK, g_popupWindow };
     BOOL rok = RegisterRawInputDevices(&rid, 1, sizeof(rid));
     Trace(L"rawinput reg=%d err=%lu", rok ? 1 : 0, rok ? 0 : GetLastError());
@@ -2664,7 +2781,8 @@ static void PositionIndicator() {
     // Anchored to the left end of the dock, independent of the icons.
     UINT dpi = GetDpiForWindow(taskbar);
     if (!dpi) dpi = 96;
-    int x = taskbarRect.left + MulDiv(DOCK_LEFT_MARGIN, dpi, 96) + DOCK_INNER_PAD;
+    int dockLeftMargin = (int)InterlockedCompareExchange(&g_dockLeftMargin, 0, 0);
+    int x = taskbarRect.left + MulDiv(dockLeftMargin, dpi, 96) + DOCK_INNER_PAD;
 
     // Posisi pertama kali ditemukan: mulai animasi muncul (fade + slide)
     if (!g_hasPosition) {
@@ -2703,13 +2821,13 @@ static void PaintIndicatorContent(Graphics& g, int w, int h) {
     g.ScaleTransform(scale, scale);
     g.TranslateTransform(-w / 2.0f, -h / 2.0f);
 
-    // Tanpa background saat idle. Saat hover muncul highlight tipis yang memudar halus
-    // seperti item taskbar Win11. Alpha minimal 2 supaya seluruh area tetap bisa
+    // Latar mengikuti tema. Alpha minimal 2 supaya seluruh area tetap bisa
     // di-hover/diklik (piksel alpha 0 pada window layered tembus klik).
-    int bgAlpha = 2 + (int)(20.0f * hover) - (int)(8.0f * press);
+    int bgAlpha = (int)g_theme->indicatorIdle.GetA()
+        + (int)((float)g_theme->hoverAlpha * hover) - (int)(8.0f * press);
     if (bgAlpha < 2) bgAlpha = 2;
-    DrawGlassPanel(g, RectF(0, 0, (REAL)w, (REAL)h), INDICATOR_DIAMETER,
-        Color((BYTE)bgAlpha, 255, 255, 255), 0, (int)(40.0f * hover), false);
+    DrawGlassPanel(g, RectF(0, 0, (REAL)w, (REAL)h), (float)g_theme->indicatorDiameter,
+        WithA(g_theme->indicatorIdle, bgAlpha), 0, (int)(40.0f * hover), false);
 
     // Area akun berada di antara logo (kiri) dan titik tiga (kanan)
     float accountsLeft = (REAL)INDICATOR_LOGO_AREA;
@@ -2722,12 +2840,13 @@ static void PaintIndicatorContent(Graphics& g, int w, int h) {
 
     // Pemisah vertikal yang memudar di ujung
     auto drawSeparator = [&](float sx) {
+        const Color& s = g_theme->sep;
         LinearGradientBrush sepBrush(
             PointF(sx, 6.0f), PointF(sx, (REAL)h - 6.0f),
-            Color(0, 255, 255, 255), Color(0, 255, 255, 255));
-        Color cols[3] = { Color(0, 255, 255, 255), Color(50, 255, 255, 255), Color(0, 255, 255, 255) };
+            WithA(s, 0), WithA(s, 0));
+        Color sc[3] = { WithA(s, 0), WithA(s, 50), WithA(s, 0) };
         REAL pos[3] = { 0.0f, 0.5f, 1.0f };
-        sepBrush.SetInterpolationColors(cols, pos, 3);
+        sepBrush.SetInterpolationColors(sc, pos, 3);
         Pen sep(&sepBrush, 1.0f);
         g.DrawLine(&sep, sx, 6.0f, sx, (REAL)h - 6.0f);
     };
@@ -2967,6 +3086,19 @@ static LRESULT CALLBACK IndicatorWndProc(
         }
         return 0;
 
+    case WM_APPLY_THEME: {
+        LONG idx = InterlockedCompareExchange(&g_themeIndex, 0, 0);
+        if (idx < 0 || idx >= (LONG)ARRAYSIZE(kThemes)) idx = 0;
+        g_theme = &kThemes[idx];
+        // Popup dibuat ulang dengan tema baru saat dibuka lagi
+        if (g_popupWindow && IsWindow(g_popupWindow)) {
+            DestroyWindow(g_popupWindow);
+        }
+        if (!g_hiddenForFullscreen) RenderIndicator();
+        StartAnim();
+        return 0;
+    }
+
     case WM_ERASEBKGND:
         return 1;
     }
@@ -3059,13 +3191,13 @@ static DWORD WINAPI UiThreadProc(void*) {
         return 0;
     }
 
-    SetStatus(L"UI thread mulai (explorer)");
+    SetStatus(L"UI thread started (explorer)");
     EnablePerMonitorDpi();
     ResetAnimationState();
 
     HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(comResult)) {
-        SetStatus(L"CoInitializeEx gagal 0x%08X", (unsigned)comResult);
+        SetStatus(L"CoInitializeEx failed: 0x%08X", (unsigned)comResult);
         return 1;
     }
 
@@ -3073,7 +3205,7 @@ static DWORD WINAPI UiThreadProc(void*) {
 
     GdiplusStartupInput gdiplusInput;
     if (GdiplusStartup(&g_gdiplusToken, &gdiplusInput, nullptr) != Ok) {
-        SetStatus(L"GDI+ gagal dimulai");
+        SetStatus(L"Failed to initialize GDI+");
         CoUninitialize();
         return 4;
     }
@@ -3085,7 +3217,7 @@ static DWORD WINAPI UiThreadProc(void*) {
         IID_PPV_ARGS(&g_automation));
 
     if (FAILED(uiResult) || !g_automation) {
-        SetStatus(L"UI Automation gagal 0x%08X", (unsigned)uiResult);
+        SetStatus(L"UI Automation failed: 0x%08X", (unsigned)uiResult);
         GdiplusShutdown(g_gdiplusToken);
         g_gdiplusToken = 0;
         CoUninitialize();
@@ -3116,7 +3248,7 @@ static DWORD WINAPI UiThreadProc(void*) {
         nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
 
     if (!g_indicatorWindow) {
-        SetStatus(L"Indikator gagal dibuat (%lu)", GetLastError());
+        SetStatus(L"Failed to create indicator (%lu)", GetLastError());
         UnregisterClassW(kIndicatorClass, GetModuleHandleW(nullptr));
         UnregisterClassW(kPopupClass, GetModuleHandleW(nullptr));
         ReleaseUiResources();
@@ -3188,6 +3320,10 @@ static DWORD WINAPI UiThreadProc(void*) {
 BOOL Wh_ModInit() {
     Trace(L"Wh_ModInit (explorer)");
 
+    InterlockedExchange(&g_dockLeftMargin, Wh_GetIntSetting(L"DOCK_LEFT_MARGIN"));
+    InterlockedExchange(&g_themeIndex, ReadThemeSetting());
+    g_theme = &kThemes[g_themeIndex];
+
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) {
         return FALSE;
@@ -3203,7 +3339,13 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {}
+void Wh_ModSettingsChanged() {
+    InterlockedExchange(&g_dockLeftMargin, Wh_GetIntSetting(L"DOCK_LEFT_MARGIN"));
+    InterlockedExchange(&g_themeIndex, ReadThemeSetting());
+    if (g_indicatorWindow && IsWindow(g_indicatorWindow)) {
+        PostMessageW(g_indicatorWindow, WM_APPLY_THEME, 0, 0);
+    }
+}
 
 void Wh_ModUninit() {
     Trace(L"Wh_ModUninit");
