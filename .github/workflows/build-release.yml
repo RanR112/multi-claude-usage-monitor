@@ -7,9 +7,19 @@ on:
       - main
     tags:
       - "v*"
+    paths:
+      - "bridge/**"
+      - "installer/**"
+      - ".github/workflows/build-release.yml"
+
   pull_request:
     branches:
       - main
+    paths:
+      - "bridge/**"
+      - "installer/**"
+      - ".github/workflows/build-release.yml"
+
   workflow_dispatch:
 
 permissions:
