@@ -30,10 +30,36 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - name: Build Rust Bridge
-        run: cargo build --release --target x86_64-pc-windows-msvc --manifest-path bridge/Cargo.toml
+        run: cargo build --release --manifest-path bridge/Cargo.toml
 
-      - name: Install Inno Setup
-        run: choco install innosetup --yes --no-progress
+
+      - name: Locate Inno Setup Compiler
+        id: inno
+        shell: pwsh
+        run: |
+          $paths = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          )
+
+          $compiler = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+          if (-not $compiler) {
+            $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($command) {
+              $compiler = $command.Source
+            }
+          }
+
+          if (-not $compiler) {
+            throw "Inno Setup compiler was not found on this runner."
+          }
+
+          Write-Host "Using Inno Setup: $compiler"
+          "path=$compiler" >> $env:GITHUB_OUTPUT
+
 
       - name: Locate Inno Setup Compiler
         id: inno
