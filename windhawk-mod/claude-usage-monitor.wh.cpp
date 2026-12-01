@@ -2,7 +2,7 @@
 // @id              claude-usage-monitor
 // @name            Claude Usage Monitor
 // @description     Displays Claude account usage beside the Windows Start button (Windows 11 acrylic UI, animated, multiple themes)
-// @version         1.6.0
+// @version         1.7.2
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
@@ -18,6 +18,7 @@ Shows your Claude account usage right on the Windows 11 taskbar, next to the Sta
 - A compact taskbar indicator showing session usage for up to 3 accounts, with green, yellow, and red progress bars.
 - Click the indicator to open a popup with details for all accounts: session, weekly usage, and reset times.
 - Click an account name in the popup to open claude.ai in the matching Chrome profile.
+- Click the Ping icon (circle with an exclamation mark, beside the open-link icon) to open claude.ai in the matching Chrome profile with a prepared message (default `hi`). The message is never sent automatically. The companion Chrome extension selects Haiku 5.5 with Low effort.
 - The popup scrolls with the mouse wheel, drag, arrow keys, or a precision touchpad.
 - Automatically hides while a fullscreen app or game is running.
 - Smooth animations and 6 selectable themes.
@@ -31,11 +32,13 @@ Window Acrylic, Midnight Solid, Frosted Light, Claude Warm, Neon Cyber, and Mono
 - Windows 11.
 - A bridge or extension that writes usage data to
   `%LOCALAPPDATA%\Claude Usage Monitor\account-N.json` (N = 1 to 16).
+- For Ping: the Chrome extension with "Enable Windhawk Ping integration" turned on.
 
 ## Settings
 
 - **Theme**: the visual theme of the indicator and popup.
 - **Dock left margin**: horizontal offset of the indicator from the left edge of the taskbar dock, in DIPs.
+- **Ping message**: the message prepared in Claude when clicking the Ping button (default `hi`).
 
 ## Notes
 
@@ -58,18 +61,24 @@ This mod runs inside `explorer.exe`. Theme changes apply instantly without resta
 - DOCK_LEFT_MARGIN: 170
   $name: Dock left margin
   $description: Horizontal offset from the left edge of the taskbar dock, in DIPs.
-- CHAT: ""
-  $name: Chat
-  $description: Choose where you want to start your chat. fill with your claude chat id (leave it blank for new chat)
-- MESSAGE: ""
-  $name: Message
-  $description: Start chat with a embedded chat (deafult "hello")
+- PING_MESSAGE: "hi"
+  $name: Ping message
+  $description: Message to prepare when clicking the Ping button.
 */
 // ==/WindhawkModSettings==
 
 // Versi ini berjalan DI DALAM explorer.exe (bukan tool-mod terpisah), supaya
 // window indikator bisa memakai z-order band yang sama dengan taskbar.
 // Dengan begitu indikator tidak tertutup panel Start / Wi-Fi / Notifikasi.
+//
+// v1.7.1 - Tooltip pada ikon open-link dan Ping (digambar sendiri di popup,
+//          muncul setelah hover 0,45 detik).
+//
+// v1.7.0 - Tombol Ping:
+//  * Ikon Ping (lingkaran + tanda seru) di sebelah ikon open-link, dengan
+//    hit area terpisah. Klik membuka claude.ai/new?q=<pesan> di profil Chrome
+//    yang cocok. Pesan diatur lewat setting PING_MESSAGE (default "hi").
+//  * Model/effort (Haiku 5.5 + Low) ditangani oleh Chrome extension.
 //
 // v1.6.0 - Sistem tema:
 //  * Semua warna/bentuk dipindah ke struct Theme. Tema dipilih lewat dropdown
@@ -216,6 +225,16 @@ static float g_rowHoverT[MAX_ACCOUNTS] = {};   // diindeks posisi baris
 static int g_hoverLink = -1;                   // baris yang link "Account N"-nya di-hover
 static float g_linkHoverT[MAX_ACCOUNTS] = {};  // animasi hover link, per baris
 static float g_linkHitW[MAX_ACCOUNTS] = {};    // lebar area klik link (diisi saat menggambar)
+static int g_hoverPing = -1;                   // baris yang ikon Ping-nya di-hover
+static float g_pingHoverT[MAX_ACCOUNTS] = {};  // animasi hover ikon Ping, per baris
+static float g_pingHitLeft[MAX_ACCOUNTS] = {}; // tepi kiri area klik Ping (diisi saat menggambar)
+
+// Tooltip tombol open-link / Ping
+static constexpr float TOOLTIP_DELAY = 0.45f; // detik hover sebelum tooltip muncul
+static int g_tipWhich = 0;    // 0 = tidak ada, 1 = open-link, 2 = Ping
+static int g_tipRow = -1;     // baris yang tooltip-nya aktif
+static float g_tipWait = 0.0f;
+static float g_tipT = 0.0f;   // 0..1 fade tooltip
 static float g_scrollCur = 0.0f;    // offset scroll yang digambar (px)
 static float g_scrollTarget = 0.0f; // offset scroll tujuan (px)
 static float g_scrollShow = 0.0f;   // 0..1 visibilitas scrollbar (memudar)
@@ -324,6 +343,18 @@ static int LinkAt(int x, int y) {
     float top = ROW_TOP + k * ROW_PITCH - g_scrollCur;
     if (y < top + 6.0f || y > top + 32.0f) return -1;
     if (x < 22 || x > 22 + g_linkHitW[k]) return -1;
+    return k;
+}
+
+// Baris yang ikon Ping-nya ada di bawah koordinat (x, y) popup, atau -1.
+static int PingAt(int x, int y) {
+    int k = RowAtY(y);
+    if (k < 0) return -1;
+    float top = ROW_TOP + k * ROW_PITCH - g_scrollCur;
+    if (y < top + 6.0f || y > top + 32.0f) return -1;
+    float left = g_pingHitLeft[k];
+    if (left <= 0.0f) return -1; // belum pernah digambar
+    if (x < left || x > left + 22.0f) return -1;
     return k;
 }
 
@@ -1689,9 +1720,65 @@ static bool LookupChromeProfile(const char* email, wchar_t* out, size_t count) {
     return found;
 }
 
+// Percent-encode string UTF-16 (via UTF-8) agar aman dipakai sebagai nilai
+// parameter query URL. false bila input terlalu panjang / gagal dikonversi.
+static bool UrlEncodeWide(
+    const wchar_t* input,
+    wchar_t* output,
+    size_t outputCount
+) {
+    if (!input || !output || outputCount == 0) {
+        return false;
+    }
+
+    char utf8[2048] = {};
+
+    int byteCount = WideCharToMultiByte(
+        CP_UTF8, 0, input, -1,
+        utf8, ARRAYSIZE(utf8), nullptr, nullptr
+    );
+
+    if (byteCount <= 0) {
+        return false;
+    }
+
+    const wchar_t hex[] = L"0123456789ABCDEF";
+    size_t pos = 0;
+
+    for (int i = 0; i < byteCount - 1; i++) {
+        unsigned char c = (unsigned char)utf8[i];
+
+        bool safe =
+            (c >= 'A' && c <= 'Z') ||
+            (c >= 'a' && c <= 'z') ||
+            (c >= '0' && c <= '9') ||
+            c == '-' || c == '_' || c == '.' || c == '~';
+
+        size_t needed = safe ? 1 : 3;
+
+        if (pos + needed >= outputCount) {
+            return false;
+        }
+
+        if (safe) {
+            output[pos++] = (wchar_t)c;
+        } else {
+            output[pos++] = L'%';
+            output[pos++] = hex[c >> 4];
+            output[pos++] = hex[c & 0x0F];
+        }
+    }
+
+    output[pos] = L'\0';
+    return true;
+}
+
 // Membuka claude.ai/new di profil Chrome yang cocok dengan chromeEmail akun.
 // Bila email/profil tidak ditemukan, dibuka di profil Chrome terakhir yang aktif.
-static void OpenClaudeForAccount(int slot) {
+// ping = true: URL membawa pesan Ping (setting PING_MESSAGE, default "hi") dan
+// penanda cum_ping=1 supaya Chrome extension mengatur model/effort. Pesan
+// tidak pernah dikirim otomatis.
+static void OpenClaudeForAccount(int slot, bool ping = false) {
     if (slot < 0 || slot >= MAX_ACCOUNTS) return;
 
     wchar_t profile[64] = L"";
@@ -1700,21 +1787,50 @@ static void OpenClaudeForAccount(int slot) {
         matched = LookupChromeProfile(g_accounts[slot].email, profile, ARRAYSIZE(profile));
     }
 
-    wchar_t params[200];
-    if (matched) {
-        StringCchPrintfW(params, ARRAYSIZE(params),
-            L"--profile-directory=\"%s\" https://claude.ai/new", profile);
-    } else {
-        StringCchCopyW(params, ARRAYSIZE(params), L"https://claude.ai/new");
+    wchar_t url[7000] = L"https://claude.ai/new";
+
+    if (ping) {
+        wchar_t message[512] = L"hi";
+
+        PCWSTR configured = Wh_GetStringSetting(L"PING_MESSAGE");
+
+        if (configured && configured[0]) {
+            StringCchCopyW(message, ARRAYSIZE(message), configured);
+        }
+
+        if (configured) {
+            Wh_FreeStringSetting(configured);
+        }
+
+        wchar_t encoded[6144] = {};
+
+        if (!UrlEncodeWide(message, encoded, ARRAYSIZE(encoded))) {
+            UrlEncodeWide(L"hi", encoded, ARRAYSIZE(encoded));
+        }
+
+        StringCchPrintfW(url, ARRAYSIZE(url),
+            L"https://claude.ai/new?q=%s"
+            L"&model=claude-haiku-5-5&cum_ping=1",
+            encoded);
     }
 
-    Trace(L"buka claude: akun=%d cocok=%d profil=[%s]", slot + 1, matched ? 1 : 0, profile);
+    wchar_t params[7200] = {};
+
+    if (matched) {
+        StringCchPrintfW(params, ARRAYSIZE(params),
+            L"--profile-directory=\"%s\" \"%s\"", profile, url);
+    } else {
+        StringCchPrintfW(params, ARRAYSIZE(params), L"\"%s\"", url);
+    }
+
+    Trace(L"buka claude: akun=%d cocok=%d ping=%d profil=[%s]",
+        slot + 1, matched ? 1 : 0, ping ? 1 : 0, profile);
 
     HINSTANCE result = ShellExecuteW(nullptr, L"open", L"chrome.exe", params,
         nullptr, SW_SHOWNORMAL);
     if ((INT_PTR)result <= 32) {
         // Chrome tidak ditemukan: pakai browser default
-        ShellExecuteW(nullptr, L"open", L"https://claude.ai/new", nullptr,
+        ShellExecuteW(nullptr, L"open", url, nullptr,
             nullptr, SW_SHOWNORMAL);
     }
 }
@@ -2044,7 +2160,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         float inner = (REAL)w - 44.0f;
 
         // Nama akun + ikon open-link. Bisa diklik: membuka claude.ai/new di profil
-        // Chrome yang sesuai.
+        // Chrome yang sesuai. Di sebelahnya ada ikon Ping (pesan siap kirim).
         {
             float lh = EaseOutCubic(g_linkHoverT[k]);
             Color linkColor = Lighten(kClaudeOrange, 0.25f);
@@ -2075,6 +2191,64 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
             };
             g.DrawLines(&iconPen, head, 3);
             g.DrawLine(&iconPen, ix - 1.0f, iy + 1.0f, ix + s + 1.0f, iy - s - 1.0f);
+
+            // Tombol Ping: lingkaran dengan tanda seru.
+            {
+                float ph = EaseOutCubic(g_pingHoverT[k]);
+
+                float pcx = left + nameW + 41.0f;
+                float pcy = top + 20.0f;
+                float radius = 6.5f;
+
+                g_pingHitLeft[k] = left + nameW + 29.0f;
+
+                Color pingBase = LerpColor(
+                    kTextDim,
+                    Lighten(kClaudeOrange, 0.25f),
+                    ph
+                );
+
+                Color pingColor = ScaleAlpha(pingBase);
+
+                if (ph > 0.01f) {
+                    FillRound(
+                        g,
+                        RectF(pcx - 11.0f, pcy - 11.0f, 22.0f, 22.0f),
+                        8.0f,
+                        WithA(g_theme->hoverFill, (int)(35 * ph))
+                    );
+                }
+
+                Pen circlePen(pingColor, 1.3f);
+                g.DrawEllipse(
+                    &circlePen,
+                    pcx - radius,
+                    pcy - radius,
+                    radius * 2.0f,
+                    radius * 2.0f
+                );
+
+                Pen markPen(pingColor, 1.5f);
+                markPen.SetStartCap(LineCapRound);
+                markPen.SetEndCap(LineCapRound);
+
+                g.DrawLine(
+                    &markPen,
+                    pcx,
+                    pcy - 3.2f,
+                    pcx,
+                    pcy + 0.8f
+                );
+
+                SolidBrush dotBrush(pingColor);
+                g.FillEllipse(
+                    &dotBrush,
+                    pcx - 0.8f,
+                    pcy + 2.0f,
+                    1.6f,
+                    1.6f
+                );
+            }
         }
 
         if (!a.hasData) {
@@ -2129,6 +2303,52 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
 
     g.ResetClip();
 
+    // Tooltip untuk ikon open-link dan Ping (digambar di atas semua baris)
+    if (g_tipWhich != 0 && g_tipT > 0.01f &&
+        g_tipRow >= 0 && g_tipRow < g_visibleCount) {
+        const wchar_t* tipText = (g_tipWhich == 2)
+            ? L"Open Claude with a prepared message (Haiku 5.5, Low)"
+            : L"Open Claude in the matching Chrome profile";
+
+        float tp = EaseOutCubic(g_tipT);
+        float rowTop = ROW_TOP + g_tipRow * ROW_PITCH - g_scrollCur;
+        float anchorX = (g_tipWhich == 2) ? g_pingHitLeft[g_tipRow] : 22.0f;
+
+        float textW = MeasureTxtWidth(g, tipText, 11, false);
+        float boxW = textW + 18.0f;
+        float boxH = 22.0f;
+
+        float bx = anchorX;
+        if (bx + boxW > (float)w - 10.0f) bx = (float)w - 10.0f - boxW;
+        if (bx < 10.0f) bx = 10.0f;
+
+        // Tooltip di ATAS ikon supaya tidak tertutup kursor.
+        float by = rowTop - boxH + (1.0f - tp) * 4.0f;
+
+        if (by > 4.0f && by + boxH < (float)h - 6.0f) {
+            int lum = ((int)kTextPrimary.GetR() + (int)kTextPrimary.GetG() +
+                       (int)kTextPrimary.GetB()) / 3;
+            // Teks terang (tema gelap) -> latar gelap; teks gelap -> latar terang.
+            Color tipBg = lum > 128 ? Color(246, 30, 30, 36)
+                                    : Color(248, 250, 250, 252);
+
+            g_alphaScale = tp;
+
+            FillRound(g, RectF(bx, by, boxW, boxH), 8.0f, tipBg);
+
+            GraphicsPath tipPath;
+            BuildRoundPath(tipPath,
+                RectF(bx + 0.5f, by + 0.5f, boxW - 1.0f, boxH - 1.0f), 8.0f);
+            Pen tipPen(ScaleAlpha(WithA(g_theme->sep, 70)), 1.0f);
+            g.DrawPath(&tipPen, &tipPath);
+
+            DrawTxt(g, tipText, bx + 9.0f, by, boxW - 18.0f, boxH,
+                kTextPrimary, 11, false, 0);
+
+            g_alphaScale = 1.0f;
+        }
+    }
+
     // Scrollbar tipis di kanan (hanya bila daftar bisa di-scroll), memudar saat idle
     float maxScroll = MaxScroll();
     if (maxScroll > 0.0f && g_scrollShow > 0.01f) {
@@ -2167,6 +2387,7 @@ static void RequestClosePopup() {
     g_popupClosing = true;
     g_hoverRow = -1;
     g_hoverLink = -1;
+    g_hoverPing = -1;
     g_hoverClose = false;
     StartAnim();
 }
@@ -2202,6 +2423,7 @@ static LRESULT CALLBACK PopupWndProc(
         g_mouseIn = false;
         g_hoverRow = -1;
         g_hoverLink = -1;
+        g_hoverPing = -1;
         g_hoverClose = false;
         g_popupClosedTick = GetTickCount64();
         if (g_indicatorWindow && !g_hiddenForFullscreen) {
@@ -2237,6 +2459,7 @@ static LRESULT CALLBACK PopupWndProc(
         if (!g_popupClosing) {
             g_hoverRow = RowAtY(y);
             g_hoverLink = LinkAt(x, y);
+            g_hoverPing = PingAt(x, y);
             g_hoverClose = IsCloseHit(x, y);
             StartAnim();
         }
@@ -2244,7 +2467,9 @@ static LRESULT CALLBACK PopupWndProc(
     }
 
     case WM_SETCURSOR:
-        if (LOWORD(lParam) == HTCLIENT && g_hoverLink >= 0 && !g_popupClosing) {
+        if (LOWORD(lParam) == HTCLIENT &&
+            (g_hoverLink >= 0 || g_hoverPing >= 0) &&
+            !g_popupClosing) {
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
             return TRUE;
         }
@@ -2328,6 +2553,7 @@ static LRESULT CALLBACK PopupWndProc(
         g_popupTracking = false;
         g_hoverRow = -1;
         g_hoverLink = -1;
+        g_hoverPing = -1;
         g_hoverClose = false;
         StartAnim();
         return 0;
@@ -2343,10 +2569,18 @@ static LRESULT CALLBACK PopupWndProc(
         if (IsCloseHit(x, y)) {
             RequestClosePopup();
         } else if (!g_popupClosing) {
-            int link = LinkAt(x, y);
-            if (link >= 0 && link < g_visibleCount) {
-                OpenClaudeForAccount(g_order[link]);
+            int ping = PingAt(x, y);
+
+            if (ping >= 0 && ping < g_visibleCount) {
+                OpenClaudeForAccount(g_order[ping], true);
                 RequestClosePopup();
+            } else {
+                int link = LinkAt(x, y);
+
+                if (link >= 0 && link < g_visibleCount) {
+                    OpenClaudeForAccount(g_order[link]);
+                    RequestClosePopup();
+                }
             }
         }
         return 0;
@@ -2442,6 +2676,11 @@ static void ShowPopup() {
     g_popupTracking = false;
     g_mouseIn = false;
     g_hoverLink = -1;
+    g_hoverPing = -1;
+    g_tipWhich = 0;
+    g_tipRow = -1;
+    g_tipWait = 0.0f;
+    g_tipT = 0.0f;
     g_scrollCur = 0.0f;
     g_scrollTarget = 0.0f;
     g_scrollShow = MaxScroll() > 0.0f ? 1.0f : 0.0f;
@@ -2449,6 +2688,8 @@ static void ShowPopup() {
     g_dragMoved = false;
     for (int i = 0; i < MAX_ACCOUNTS; i++) {
         g_linkHoverT[i] = 0.0f;
+        g_pingHoverT[i] = 0.0f;
+        g_pingHitLeft[i] = 0.0f;
         g_popupDispS[i] = 0.0f;
         g_popupDispW[i] = 0.0f;
         g_rowHoverT[i] = 0.0f;
@@ -2965,7 +3206,39 @@ static void AnimTick() {
         if (g_mouseIn && !g_popupClosing) {
             g_hoverRow = RowAtY(g_mouseY);
             g_hoverLink = LinkAt(g_mouseX, g_mouseY);
+            g_hoverPing = PingAt(g_mouseX, g_mouseY);
             g_hoverClose = IsCloseHit(g_mouseX, g_mouseY);
+        }
+
+        // Tooltip: muncul setelah kursor diam sebentar di atas ikon
+        {
+            int tipWhich = 0;
+            int tipRow = -1;
+
+            if (!g_popupClosing && !g_dragMoved) {
+                if (g_hoverPing >= 0) {
+                    tipWhich = 2;
+                    tipRow = g_hoverPing;
+                } else if (g_hoverLink >= 0) {
+                    tipWhich = 1;
+                    tipRow = g_hoverLink;
+                }
+            }
+
+            if (tipWhich != g_tipWhich || tipRow != g_tipRow) {
+                g_tipWhich = tipWhich;
+                g_tipRow = tipRow;
+                g_tipWait = 0.0f;
+                g_tipT = 0.0f;
+            }
+
+            if (g_tipWhich != 0) {
+                g_tipWait += dt;
+                if (g_tipWait >= TOOLTIP_DELAY) {
+                    g_tipT = Approach(g_tipT, 1.0f, dt / 0.12f);
+                }
+                if (g_tipT < 1.0f) active = true;
+            }
         }
 
         for (int k = 0; k < g_visibleCount; k++) {
@@ -2987,6 +3260,15 @@ static void AnimTick() {
             float linkTarget = (!g_popupClosing && g_hoverLink == k) ? 1.0f : 0.0f;
             g_linkHoverT[k] = Approach(g_linkHoverT[k], linkTarget, dt / ROW_HOVER_DURATION);
             if (g_linkHoverT[k] != linkTarget) active = true;
+
+            float pingTarget =
+                (!g_popupClosing && g_hoverPing == k) ? 1.0f : 0.0f;
+            g_pingHoverT[k] = Approach(
+                g_pingHoverT[k],
+                pingTarget,
+                dt / ROW_HOVER_DURATION
+            );
+            if (g_pingHoverT[k] != pingTarget) active = true;
         }
 
         float closeTarget = (!g_popupClosing && g_hoverClose) ? 1.0f : 0.0f;
@@ -3154,6 +3436,12 @@ static void ResetAnimationState() {
     g_popupElapsed = 0.0f;
     g_closeHoverT = 0.0f;
     g_hoverRow = -1;
+    g_hoverLink = -1;
+    g_hoverPing = -1;
+    g_tipWhich = 0;
+    g_tipRow = -1;
+    g_tipWait = 0.0f;
+    g_tipT = 0.0f;
     g_hoverClose = false;
     g_popupTracking = false;
     g_mouseIn = false;
@@ -3163,6 +3451,9 @@ static void ResetAnimationState() {
         g_popupDispS[i] = 0.0f;
         g_popupDispW[i] = 0.0f;
         g_rowHoverT[i] = 0.0f;
+        g_linkHoverT[i] = 0.0f;
+        g_pingHoverT[i] = 0.0f;
+        g_pingHitLeft[i] = 0.0f;
     }
 }
 

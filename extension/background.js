@@ -86,8 +86,7 @@ chrome.permissions.onAdded.addListener(async () => {
 // Access revoked from the browser's own settings: turn the toggle off too, so
 // the options page and the popup don't claim a bar that can't run.
 chrome.permissions.onRemoved.addListener(async () => {
-    if (!(await pageBarGranted()))
-        await set({ pageBar: { enabled: false } });
+    if (!(await pageBarGranted())) await set({ pageBar: { enabled: false } });
     syncPageScripts();
 });
 
@@ -96,6 +95,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.pageBar) {
         syncPageScripts();
         refreshFreeHint();
+    }
+    if (changes.pageBar || changes.pingIntegration) {
+        syncPageScripts();
     }
 });
 
@@ -192,6 +194,31 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                 sendResponse({ ok: true, minutes });
             });
         });
+        return true;
+    }
+    if (msg.type === "PING_GET_ORG") {
+        getClaudeOrgId()
+            .then(({ orgId }) => {
+                sendResponse({
+                    ok: Boolean(orgId),
+                    orgId,
+                });
+            })
+            .catch((error) => {
+                sendResponse({
+                    ok: false,
+                    reason: String(error?.message || error),
+                });
+            });
+
+        return true;
+    }
+
+    if (msg.type === "SYNC_PAGE_SCRIPTS") {
+        syncPageScripts()
+            .then(() => sendResponse({ ok: true }))
+            .catch(() => sendResponse({ ok: false }));
+
         return true;
     }
     return undefined;
@@ -346,10 +373,7 @@ async function shouldSkipForAuthBackoff() {
 
 async function bumpAuthBackoff() {
     const { authBackoff } = await get("authBackoff");
-    const fails = Math.min(
-        (authBackoff?.fails ?? 0) + 1,
-        AUTH_BACKOFF_MAX,
-    );
+    const fails = Math.min((authBackoff?.fails ?? 0) + 1, AUTH_BACKOFF_MAX);
     const skipsRemaining = Math.pow(2, fails) - 1; // 1, 3, 7, 15, 31, 63
     await set({ authBackoff: { fails, skipsRemaining } });
 }
@@ -480,8 +504,7 @@ async function applyStreamLimits(limits, meta = {}) {
             verdictDisagrees(claudeUsage, verdict))
     ) {
         free = (await refreshUsage())?.reason === "free-plan";
-        if (free)
-            ({ claudeUsage: usage } = await get("claudeUsage"));
+        if (free) ({ claudeUsage: usage } = await get("claudeUsage"));
     }
     if (free) {
         const prev = usage?.source === "stream" ? usage : null;
@@ -491,8 +514,7 @@ async function applyStreamLimits(limits, meta = {}) {
         const empty = { percentage: null, resetTime: null, label: null };
         // A window left out of this event (a 0.0 utilization is not serialized)
         // keeps its last reading while that window is still running.
-        const keep = (b) =>
-            Number(b?.resetTime) > Date.now() ? b : empty;
+        const keep = (b) => (Number(b?.resetTime) > Date.now() ? b : empty);
         const stored = await persistAndBadge({
             session: session || keep(prev?.session),
             weekly: weekly || keep(prev?.weekly),

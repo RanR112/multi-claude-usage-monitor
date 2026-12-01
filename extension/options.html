@@ -1,247 +1,483 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title data-i18n="optTitle">Claude Monitor: Settings</title>
-  <script src="theme.js"></script>
-  <link rel="stylesheet" href="theme.css" />
-  <link rel="stylesheet" href="options.css" />
-</head>
-<body>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title data-i18n="optTitle">Claude Monitor: Settings</title>
+        <script src="theme.js"></script>
+        <link rel="stylesheet" href="theme.css" />
+        <link rel="stylesheet" href="options.css" />
+    </head>
+    <body>
+        <div class="app">
+            <aside class="sidebar">
+                <div class="brand">
+                    <span class="brand-mark" aria-hidden="true">
+                        <div class="logo">
+                            <img src="./icons/icon32.png" alt="Logo" />
+                        </div>
+                    </span>
+                    <span class="brand-copy">
+                        <span class="brand-name">CLAUDE MONITOR</span>
+                        <span class="brand-sub">SETTINGS</span>
+                    </span>
+                </div>
 
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <div class="logo">
-            <img src="./icons/icon32.png" alt="Logo">
-          </div>
-        </span>
-        <span class="brand-copy">
-          <span class="brand-name">CLAUDE MONITOR</span>
-          <span class="brand-sub">SETTINGS</span>
-        </span>
-      </div>
+                <nav class="nav" aria-label="Settings sections">
+                    <a href="#notifications"
+                        ><span class="nav-index">01</span
+                        ><span data-i18n="optNotifications"
+                            >Notifications</span
+                        ></a
+                    >
+                    <a href="#thresholds"
+                        ><span class="nav-index">02</span
+                        ><span data-i18n="optThresholds"
+                            >Usage thresholds</span
+                        ></a
+                    >
+                    <a href="#integration"
+                        ><span class="nav-index">03</span
+                        ><span data-i18n="optIntegration"
+                            >Claude.ai integration</span
+                        ></a
+                    >
+                    <a href="#bridge"
+                        ><span class="nav-index">04</span
+                        ><span data-i18n="optBridge"
+                            >Windows widget bridge</span
+                        ></a
+                    >
+                    <a href="#history"
+                        ><span class="nav-index">05</span
+                        ><span data-i18n="optUsageHistory"
+                            >Usage history</span
+                        ></a
+                    >
+                    <a href="#data"
+                        ><span class="nav-index">06</span
+                        ><span data-i18n="optData"
+                            >Data export &amp; management</span
+                        ></a
+                    >
+                </nav>
 
-      <nav class="nav" aria-label="Settings sections">
-        <a href="#notifications"><span class="nav-index">01</span><span data-i18n="optNotifications">Notifications</span></a>
-        <a href="#thresholds"><span class="nav-index">02</span><span data-i18n="optThresholds">Usage thresholds</span></a>
-        <a href="#integration"><span class="nav-index">03</span><span data-i18n="optIntegration">Claude.ai integration</span></a>
-        <a href="#bridge"><span class="nav-index">04</span><span data-i18n="optBridge">Windows widget bridge</span></a>
-        <a href="#history"><span class="nav-index">05</span><span data-i18n="optUsageHistory">Usage history</span></a>
-        <a href="#data"><span class="nav-index">06</span><span data-i18n="optData">Data export &amp; management</span></a>
-      </nav>
+                <div class="sidebar-foot">
+                    <span class="sidebar-note" data-i18n="localOnly"
+                        >Local only</span
+                    >
+                    <span class="sidebar-version" id="settingsVersion">v-</span>
+                </div>
+            </aside>
 
-      <div class="sidebar-foot">
-        <span class="sidebar-note" data-i18n="localOnly">Local only</span>
-        <span class="sidebar-version" id="settingsVersion">v-</span>
-      </div>
-    </aside>
+            <main class="content">
+                <header class="page-head">
+                    <p class="eyebrow" data-i18n="settingsEyebrow">
+                        Claude Monitor / Settings
+                    </p>
+                    <h1 data-i18n="settingsTitle">Settings</h1>
+                    <p class="page-intro" data-i18n="settingsIntro">
+                        Alerts, integrations, and local history.
+                    </p>
+                </header>
 
-    <main class="content">
-      <header class="page-head">
-        <p class="eyebrow" data-i18n="settingsEyebrow">Claude Monitor / Settings</p>
-        <h1 data-i18n="settingsTitle">Settings</h1>
-        <p class="page-intro" data-i18n="settingsIntro">Alerts, integrations, and local history.</p>
-      </header>
+                <!-- 01 / Notifications -->
+                <section class="settings-section" id="notifications">
+                    <div class="section-aside">
+                        <span class="section-index">01</span>
+                        <h2 data-i18n="optNotifications">Notifications</h2>
+                        <p id="notifHint" data-i18n="optNotifHint">
+                            Alerts appear as Chrome notifications. The first
+                            alert asks for permission.
+                        </p>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <label for="notifEnabled" data-i18n="optAlertMe"
+                                    >Alert me when usage crosses a
+                                    threshold</label
+                                >
+                            </div>
+                            <div class="setting-control">
+                                <label class="switch">
+                                    <input
+                                        type="checkbox"
+                                        id="notifEnabled"
+                                        aria-describedby="notifHint"
+                                    />
+                                    <span
+                                        class="switch-track"
+                                        aria-hidden="true"
+                                    ></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <span
+                                    class="setting-label"
+                                    data-i18n="optTestLabel"
+                                    >Test delivery</span
+                                >
+                                <p class="setting-hint" data-i18n="optTestHint">
+                                    Send a sample alert to confirm Chrome
+                                    notifications are working.
+                                </p>
+                            </div>
+                            <div class="setting-control">
+                                <button
+                                    class="btn btn-secondary"
+                                    id="testBtn"
+                                    data-i18n="optSendTest"
+                                >
+                                    Send test notification
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
 
-      <!-- 01 / Notifications -->
-      <section class="settings-section" id="notifications">
-        <div class="section-aside">
-          <span class="section-index">01</span>
-          <h2 data-i18n="optNotifications">Notifications</h2>
-          <p id="notifHint" data-i18n="optNotifHint">Alerts appear as Chrome notifications. The first alert asks for permission.</p>
-        </div>
-        <div class="settings-panel">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <label for="notifEnabled" data-i18n="optAlertMe">Alert me when usage crosses a threshold</label>
-            </div>
-            <div class="setting-control">
-              <label class="switch">
-                <input type="checkbox" id="notifEnabled" aria-describedby="notifHint" />
-                <span class="switch-track" aria-hidden="true"></span>
-              </label>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy">
-              <span class="setting-label" data-i18n="optTestLabel">Test delivery</span>
-              <p class="setting-hint" data-i18n="optTestHint">Send a sample alert to confirm Chrome notifications are working.</p>
-            </div>
-            <div class="setting-control">
-              <button class="btn btn-secondary" id="testBtn" data-i18n="optSendTest">Send test notification</button>
-            </div>
-          </div>
-        </div>
-      </section>
+                <!-- 02 / Usage thresholds -->
+                <section class="settings-section" id="thresholds">
+                    <div class="section-aside">
+                        <span class="section-index">02</span>
+                        <h2 data-i18n="optThresholds">Usage thresholds</h2>
+                        <p data-i18n="optNotifHintReset">
+                            Applies to the session, weekly and per-model caps.
+                            Each alert fires once per reset window, and once
+                            more when one of them resets after crossing the
+                            warning threshold.
+                        </p>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <label for="warnAt" data-i18n="optWarn"
+                                    >Warning threshold</label
+                                >
+                                <p
+                                    class="setting-hint"
+                                    id="warnHint"
+                                    data-i18n="optWarnHint"
+                                >
+                                    The usage level that triggers a warning
+                                    alert.
+                                </p>
+                            </div>
+                            <div class="setting-control">
+                                <div class="field field-warn">
+                                    <input
+                                        type="number"
+                                        id="warnAt"
+                                        min="1"
+                                        max="100"
+                                        step="1"
+                                        inputmode="numeric"
+                                        aria-describedby="warnHint"
+                                    />
+                                    <span
+                                        class="field-suffix"
+                                        aria-hidden="true"
+                                        >%</span
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <label for="critAt" data-i18n="optCrit"
+                                    >Critical threshold</label
+                                >
+                                <p
+                                    class="setting-hint"
+                                    id="critHint"
+                                    data-i18n="optCritHint"
+                                >
+                                    The usage level that triggers a critical
+                                    alert.
+                                </p>
+                            </div>
+                            <div class="setting-control">
+                                <div class="field field-crit">
+                                    <input
+                                        type="number"
+                                        id="critAt"
+                                        min="1"
+                                        max="100"
+                                        step="1"
+                                        inputmode="numeric"
+                                        aria-describedby="critHint"
+                                    />
+                                    <span
+                                        class="field-suffix"
+                                        aria-hidden="true"
+                                        >%</span
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
 
-      <!-- 02 / Usage thresholds -->
-      <section class="settings-section" id="thresholds">
-        <div class="section-aside">
-          <span class="section-index">02</span>
-          <h2 data-i18n="optThresholds">Usage thresholds</h2>
-          <p data-i18n="optNotifHintReset">Applies to the session, weekly and per-model caps. Each alert fires once per reset window, and once more when one of them resets after crossing the warning threshold.</p>
-        </div>
-        <div class="settings-panel">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <label for="warnAt" data-i18n="optWarn">Warning threshold</label>
-              <p class="setting-hint" id="warnHint" data-i18n="optWarnHint">The usage level that triggers a warning alert.</p>
-            </div>
-            <div class="setting-control">
-              <div class="field field-warn">
-                <input type="number" id="warnAt" min="1" max="100" step="1"
-                       inputmode="numeric" aria-describedby="warnHint" />
-                <span class="field-suffix" aria-hidden="true">%</span>
-              </div>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy">
-              <label for="critAt" data-i18n="optCrit">Critical threshold</label>
-              <p class="setting-hint" id="critHint" data-i18n="optCritHint">The usage level that triggers a critical alert.</p>
-            </div>
-            <div class="setting-control">
-              <div class="field field-crit">
-                <input type="number" id="critAt" min="1" max="100" step="1"
-                       inputmode="numeric" aria-describedby="critHint" />
-                <span class="field-suffix" aria-hidden="true">%</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+                <!-- 03 / Claude.ai integration -->
+                <section class="settings-section" id="integration">
+                    <div class="section-aside">
+                        <span class="section-index">03</span>
+                        <h2 data-i18n="optIntegration">
+                            Claude.ai integration
+                        </h2>
+                        <p data-i18n="optIntegrationDesc">
+                            Optional usage bar on claude.ai.
+                        </p>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <label
+                                    for="pageBarEnabled"
+                                    data-i18n="optShowBar"
+                                    >Show a usage bar above the chat box</label
+                                >
+                            </div>
+                            <div class="setting-control">
+                                <label class="switch">
+                                    <input
+                                        type="checkbox"
+                                        id="pageBarEnabled"
+                                        aria-describedby="barHint"
+                                    />
+                                    <span
+                                        class="switch-track"
+                                        aria-hidden="true"
+                                    ></span>
+                                </label>
+                            </div>
+                        </div>
+                        <p
+                            class="panel-note"
+                            id="barHint"
+                            data-i18n="optBarHint"
+                        >
+                            Off by default. Turning it on adds the scripting
+                            permission (Chrome already grants claude.ai through
+                            the usage endpoints). The bar extracts only the
+                            usage figures Claude attaches to each reply; it
+                            never stores or sends your messages. On the Free
+                            plan this is the only place your limits appear.
+                        </p>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-copy">
+                            <label for="pingEnabled"
+                                >Enable Windhawk Ping integration</label
+                            >
+                            <p class="setting-hint">
+                                Allows Windhawk Ping buttons to configure
+                                Claude's model and effort. Required for
+                                automatic Haiku 5.5 and Low selection.
+                            </p>
+                        </div>
 
-      <!-- 03 / Claude.ai integration -->
-      <section class="settings-section" id="integration">
-        <div class="section-aside">
-          <span class="section-index">03</span>
-          <h2 data-i18n="optIntegration">Claude.ai integration</h2>
-          <p data-i18n="optIntegrationDesc">Optional usage bar on claude.ai.</p>
-        </div>
-        <div class="settings-panel">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <label for="pageBarEnabled" data-i18n="optShowBar">Show a usage bar above the chat box</label>
-            </div>
-            <div class="setting-control">
-              <label class="switch">
-                <input type="checkbox" id="pageBarEnabled" aria-describedby="barHint" />
-                <span class="switch-track" aria-hidden="true"></span>
-              </label>
-            </div>
-          </div>
-          <p class="panel-note" id="barHint" data-i18n="optBarHint">
-            Off by default. Turning it on adds the scripting permission (Chrome already grants claude.ai
-            through the usage endpoints). The bar extracts only the usage figures Claude attaches to each
-            reply; it never stores or sends your messages. On the Free plan this is the only place your
-            limits appear.
-          </p>
-        </div>
-      </section>
+                        <div class="setting-control">
+                            <label class="switch">
+                                <input type="checkbox" id="pingEnabled" />
+                                <span
+                                    class="switch-track"
+                                    aria-hidden="true"
+                                ></span>
+                            </label>
+                        </div>
+                    </div>
+                </section>
 
-      <!-- 04 / Windows widget bridge -->
-      <section class="settings-section" id="bridge">
-        <div class="section-aside">
-          <span class="section-index">04</span>
-          <h2 data-i18n="optBridge">Windows widget bridge</h2>
-          <p data-i18n="optBridgeDesc">Write this profile's snapshot to the local bridge.</p>
-        </div>
-        <div class="settings-panel">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <label for="bridgeProfile" data-i18n="optBridgeProfile">Profile ID</label>
-            </div>
-            <div class="setting-control">
-              <input class="text-input" type="text" id="bridgeProfile" spellcheck="false"
-                     autocomplete="off" maxlength="64" placeholder="account-1"
-                     aria-describedby="bridgeHint" />
-            </div>
-          </div>
-          <p class="panel-note" id="bridgeHint" data-i18n="optBridgeHint">
-            The extension writes this profile's snapshot to the local Rust bridge. The Windows widget reads
-            account-1.json, account-2.json and account-3.json, so use account-1, account-2 or account-3.
-            Nothing is sent anywhere except the bridge running on this PC.
-          </p>
-          <p class="inline-status" id="bridgeStatus" role="status"></p>
-        </div>
-      </section>
+                <!-- 04 / Windows widget bridge -->
+                <section class="settings-section" id="bridge">
+                    <div class="section-aside">
+                        <span class="section-index">04</span>
+                        <h2 data-i18n="optBridge">Windows widget bridge</h2>
+                        <p data-i18n="optBridgeDesc">
+                            Write this profile's snapshot to the local bridge.
+                        </p>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <label
+                                    for="bridgeProfile"
+                                    data-i18n="optBridgeProfile"
+                                    >Profile ID</label
+                                >
+                            </div>
+                            <div class="setting-control">
+                                <input
+                                    class="text-input"
+                                    type="text"
+                                    id="bridgeProfile"
+                                    spellcheck="false"
+                                    autocomplete="off"
+                                    maxlength="64"
+                                    placeholder="account-1"
+                                    aria-describedby="bridgeHint"
+                                />
+                            </div>
+                        </div>
+                        <p
+                            class="panel-note"
+                            id="bridgeHint"
+                            data-i18n="optBridgeHint"
+                        >
+                            The extension writes this profile's snapshot to the
+                            local Rust bridge. The Windows widget reads
+                            account-1.json, account-2.json and account-3.json,
+                            so use account-1, account-2 or account-3. Nothing is
+                            sent anywhere except the bridge running on this PC.
+                        </p>
+                        <p
+                            class="inline-status"
+                            id="bridgeStatus"
+                            role="status"
+                        ></p>
+                    </div>
+                </section>
 
-      <!-- 05 / Usage history -->
-      <section class="settings-section" id="history">
-        <div class="section-aside">
-          <span class="section-index">05</span>
-          <h2 data-i18n="optUsageHistory">Usage history</h2>
-          <p data-i18n="optHistoryDesc">Local samples, retention, and export.</p>
-        </div>
-        <div class="settings-panel">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <label for="retentionDays" data-i18n="optKeepFor">Keep history for</label>
-            </div>
-            <div class="setting-control">
-              <select class="select" id="retentionDays" aria-describedby="historyHint">
-                <option value="7">7 days</option>
-                <option value="14">14 days</option>
-                <option value="30">30 days</option>
-              </select>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy">
-              <span class="setting-label" data-i18n="optSnapshots">Stored snapshots</span>
-            </div>
-            <div class="setting-control">
-              <span class="stat-value" id="historyCount">0</span>
-            </div>
-          </div>
-          <p class="panel-note" id="historyHint" data-i18n="optHistoryHint">
-            Usage, paid spend and prepaid balance are recorded locally on every successful
-            refresh, roughly once every 10 minutes. The history is stored only in this browser. In the export,
-            a missing value stays empty: it means the data was unavailable, not zero.
-          </p>
-        </div>
-      </section>
+                <!-- 05 / Usage history -->
+                <section class="settings-section" id="history">
+                    <div class="section-aside">
+                        <span class="section-index">05</span>
+                        <h2 data-i18n="optUsageHistory">Usage history</h2>
+                        <p data-i18n="optHistoryDesc">
+                            Local samples, retention, and export.
+                        </p>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <label
+                                    for="retentionDays"
+                                    data-i18n="optKeepFor"
+                                    >Keep history for</label
+                                >
+                            </div>
+                            <div class="setting-control">
+                                <select
+                                    class="select"
+                                    id="retentionDays"
+                                    aria-describedby="historyHint"
+                                >
+                                    <option value="7">7 days</option>
+                                    <option value="14">14 days</option>
+                                    <option value="30">30 days</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <span
+                                    class="setting-label"
+                                    data-i18n="optSnapshots"
+                                    >Stored snapshots</span
+                                >
+                            </div>
+                            <div class="setting-control">
+                                <span class="stat-value" id="historyCount"
+                                    >0</span
+                                >
+                            </div>
+                        </div>
+                        <p
+                            class="panel-note"
+                            id="historyHint"
+                            data-i18n="optHistoryHint"
+                        >
+                            Usage, paid spend and prepaid balance are recorded
+                            locally on every successful refresh, roughly once
+                            every 10 minutes. The history is stored only in this
+                            browser. In the export, a missing value stays empty:
+                            it means the data was unavailable, not zero.
+                        </p>
+                    </div>
+                </section>
 
-      <!-- 06 / Data export & management -->
-      <section class="settings-section" id="data">
-        <div class="section-aside">
-          <span class="section-index">06</span>
-          <h2 data-i18n="optData">Data export &amp; management</h2>
-          <p data-i18n="optDataDesc">Export or clear the samples stored in this browser.</p>
+                <!-- 06 / Data export & management -->
+                <section class="settings-section" id="data">
+                    <div class="section-aside">
+                        <span class="section-index">06</span>
+                        <h2 data-i18n="optData">
+                            Data export &amp; management
+                        </h2>
+                        <p data-i18n="optDataDesc">
+                            Export or clear the samples stored in this browser.
+                        </p>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <span
+                                    class="setting-label"
+                                    data-i18n="optExport"
+                                    >Export history</span
+                                >
+                                <p
+                                    class="setting-hint"
+                                    data-i18n="optExportHint"
+                                >
+                                    Download every stored sample as JSON or CSV.
+                                </p>
+                            </div>
+                            <div class="setting-control">
+                                <div class="actions">
+                                    <button
+                                        class="btn btn-secondary"
+                                        id="exportJsonBtn"
+                                        data-i18n="optExportJson"
+                                    >
+                                        Export JSON
+                                    </button>
+                                    <button
+                                        class="btn btn-secondary"
+                                        id="exportCsvBtn"
+                                        data-i18n="optExportCsv"
+                                    >
+                                        Export CSV
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <div class="setting-copy">
+                                <span class="setting-label" data-i18n="optClear"
+                                    >Clear stored history</span
+                                >
+                                <p
+                                    class="setting-hint"
+                                    data-i18n="optClearHint"
+                                >
+                                    Removes all samples from this browser. This
+                                    cannot be undone.
+                                </p>
+                            </div>
+                            <div class="setting-control">
+                                <button
+                                    class="btn btn-danger"
+                                    id="clearHistoryBtn"
+                                    data-i18n="optClearHistory"
+                                >
+                                    Clear history
+                                </button>
+                            </div>
+                        </div>
+                        <p class="panel-note" data-i18n="optDataHint">
+                            A missing value in an export means the reading was
+                            unavailable, not zero.
+                        </p>
+                    </div>
+                </section>
+            </main>
         </div>
-        <div class="settings-panel">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <span class="setting-label" data-i18n="optExport">Export history</span>
-              <p class="setting-hint" data-i18n="optExportHint">Download every stored sample as JSON or CSV.</p>
-            </div>
-            <div class="setting-control">
-              <div class="actions">
-                <button class="btn btn-secondary" id="exportJsonBtn" data-i18n="optExportJson">Export JSON</button>
-                <button class="btn btn-secondary" id="exportCsvBtn" data-i18n="optExportCsv">Export CSV</button>
-              </div>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy">
-              <span class="setting-label" data-i18n="optClear">Clear stored history</span>
-              <p class="setting-hint" data-i18n="optClearHint">Removes all samples from this browser. This cannot be undone.</p>
-            </div>
-            <div class="setting-control">
-              <button class="btn btn-danger" id="clearHistoryBtn" data-i18n="optClearHistory">Clear history</button>
-            </div>
-          </div>
-          <p class="panel-note" data-i18n="optDataHint">A missing value in an export means the reading was unavailable, not zero.</p>
-        </div>
-      </section>
-    </main>
-  </div>
 
-  <div class="toast" id="status" role="status" aria-live="polite"></div>
+        <div class="toast" id="status" role="status" aria-live="polite"></div>
 
-  <script type="module" src="options.js"></script>
-</body>
+        <script type="module" src="options.js"></script>
+    </body>
 </html>

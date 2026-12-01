@@ -1,7 +1,4 @@
-import {
-    CLAUDE_PAGES,
-    PAGE_BAR_REQUEST_TTL_MS,
-} from "./constants.js";
+import { CLAUDE_PAGES, PAGE_BAR_REQUEST_TTL_MS } from "./constants.js";
 import { get, remove, set } from "./store.js";
 
 const PAGE_SCRIPTS = [
@@ -19,6 +16,12 @@ const PAGE_SCRIPTS = [
         matches: [CLAUDE_PAGES],
         js: ["page/bar.js"],
         runAt: "document_idle",
+    },
+    {
+        id: "cum-ping",
+        matches: [CLAUDE_PAGES],
+        js: ["page/ping.js"],
+        runAt: "document_start",
     },
 ];
 
@@ -39,33 +42,51 @@ export function syncPageScripts() {
 
 async function syncPageScriptsNow() {
     try {
-        const { pageBar } = await get("pageBar");
+        const { pageBar, pingIntegration } = await get([
+            "pageBar",
+            "pingIntegration",
+        ]);
+
         const granted = await pageBarGranted();
-        // The namespace is absent until `scripting` is granted; after a revoke
-        // with the worker still alive every call can throw.
+
         if (!chrome.scripting?.registerContentScripts) return;
+
         const registered = (
             await chrome.scripting.getRegisteredContentScripts()
         )
             .map((s) => s.id)
             .filter((id) => PAGE_SCRIPTS.some((p) => p.id === id));
 
-        if (!(pageBar?.enabled && granted)) {
-            if (registered.length)
-                await chrome.scripting.unregisterContentScripts({
-                    ids: registered,
-                });
-            return;
+        const desired = PAGE_SCRIPTS.filter((script) => {
+            if (!granted) return false;
+
+            if (script.id === "cum-ping") {
+                return Boolean(pingIntegration?.enabled);
+            }
+
+            return Boolean(pageBar?.enabled);
+        });
+
+        const desiredIds = desired.map((s) => s.id);
+
+        const stale = registered.filter((id) => !desiredIds.includes(id));
+
+        if (stale.length) {
+            await chrome.scripting.unregisterContentScripts({
+                ids: stale,
+            });
         }
-        const missing = PAGE_SCRIPTS.filter(
-            (p) => !registered.includes(p.id),
+
+        const missing = desired.filter(
+            (script) => !registered.includes(script.id),
         );
+
         if (!missing.length) return;
+
         await chrome.scripting.registerContentScripts(missing);
-        // Registration only covers pages loaded from now on; claude.ai tabs
-        // already open get the scripts directly. Both scripts guard against
-        // running twice.
+
         const tabs = await chrome.tabs.query({ url: CLAUDE_PAGES });
+
         for (const tab of tabs) {
             for (const script of missing) {
                 chrome.scripting
