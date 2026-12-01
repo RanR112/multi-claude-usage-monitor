@@ -1,10 +1,12 @@
 /* ─── Claude Usage Monitor: shared design system ────────────────────────────
-   Swiss editorial analytics: ivory paper, hairline rules, deep navy accent,
-   and semantic colour reserved for real usage state. Both the popup and the
-   settings page consume these tokens so the two surfaces read as one product. */
+   Swiss editorial analytics: ivory paper, hairline rules, a warm burnt-orange
+   accent, and semantic colour reserved for real usage state. Both the popup
+   and the settings page consume these tokens so the two surfaces read as one
+   product. */
 
-/* Gelap manual */
-:root[data-theme] {
+/* Default light palette; theme.js sets data-theme to the resolved light/dark
+   value, so Auto follows the OS and the manual choices always win. */
+:root {
   color-scheme: light;
 
   /* Surfaces */
@@ -23,10 +25,12 @@
 
   /* Primary accent */
   --navy:         #b9552a;
-  --navy-2:       #cf6a3d;
+  --navy-2:       #a94a22;       /* darker hover keeps white button text readable */
   --accent:       #E17B4F;
   --accent-soft:  #fbece4;
-  --link:         var(--navy);   /* warna link, dipisah agar bisa dibuat lebih terang di dark mode */
+  --band:         #2c1a13;       /* weekly band: dark warm anchor, keeps on-dark text readable */
+  --on-accent:    #ffffff;
+  --link:         #a94a22;       /* darker than the surface accent for readable small links */
 
   /* Semantic usage state (data, never decoration) */
   --green:        #1c7a4a;
@@ -58,9 +62,8 @@
 }
 
 /* ─── Dark mode ─────────────────────────────────────────────────────────── */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='dark']) {
-    color-scheme: dark;
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
   /* Surfaces */
   --paper:        #17191C;
@@ -81,6 +84,8 @@
   --navy-2:       #db774d;
   --accent:       #E17B4F;
   --accent-soft:  #382820;
+  --band:         #1c110d;
+  --on-accent:    #17191C;
   --link:         #EE916A;
 
   /* Semantic usage state (data, never decoration) */
@@ -110,7 +115,6 @@
 
   --radius: 2px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
 }
 
 *,
@@ -263,13 +267,13 @@ a {
 .btn-primary {
   background: var(--navy);
   border-color: var(--navy);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
   background: var(--navy-2);
   border-color: var(--navy-2);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn-secondary {

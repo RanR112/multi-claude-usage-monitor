@@ -2,10 +2,10 @@
 
 A clean MV3 rebuild of the browser extension in `vendor/claude-monitor-browser-extension/`.
 It keeps the old extension's usage metrics (sparklines, pace marker, forecasts,
-messages-left estimate, notifications, history export) with one fixed UI:
-a light Swiss-editorial dashboard with a numeric session hero, a navy weekly
-band and a compact model ledger. It adds one local integration: a profile ID for
-the Rust native-messaging bridge that feeds the Windows widget.
+messages-left estimate, notifications, history export) with a Swiss-editorial
+dashboard: a numeric session hero, a dark weekly band, a compact model ledger,
+and an Auto/Light/Dark theme switch. It adds one local integration: a profile ID
+for the Rust native-messaging bridge that feeds the Windows widget.
 
 No dependencies, no framework, no build step. Load it unpacked.
 
@@ -30,7 +30,8 @@ No dependencies, no framework, no build step. Load it unpacked.
 | `lib/notify.js` | Threshold alerts and reset alarms. |
 | `lib/pagescripts.js` | Registers/unregisters the optional claude.ai content scripts. |
 | `lib/native.js` | Sends one snapshot to the native bridge, with `chromeEmail`. |
-| `theme.css` | Shared design tokens, reset, focus states and button primitives. |
+| `theme.css` | Shared light/dark design tokens, reset, focus states and button primitives. |
+| `theme.js` | Auto/Light/Dark theme resolution, persistence and cross-page sync. |
 | `popup.html` / `popup.css` / `popup.js` | The popup: session hero, weekly band, model ledger, sparklines, pace. |
 | `options.html` / `options.css` / `options.js` | Notifications, thresholds, on-page bar, bridge profile, history/export. |
 | `welcome.html` / `welcome.js` | First-install page: bridge profile ID, default `account-1`. |
@@ -147,9 +148,10 @@ outside this extension.
    the composer. Send a message on the Free plan; the popup fills in after the
    reply.
 6. On first install, the welcome tab opens with Profile ID `account-1`; save it
-   or change it to `account-2`/`account-3`. The popup itself has no theme,
-   layout, trend-line or pace-marker controls: the light editorial layout and
-   both features are always on.
+   or change it to `account-2`/`account-3`. The popup's only display control is
+   the Auto/Light/Dark theme switch; the editorial layout, trend line and pace
+   marker stay on. The theme follows the OS in Auto and is shared by the popup,
+   settings page and welcome page.
 7. History: wait for a second sample, export JSON/CSV, clear history.
 8. Bridge: set Profile ID to `account-1`, trigger a refresh, then check
    `%LOCALAPPDATA%\Claude Usage Monitor\account-1.json`.
@@ -167,8 +169,9 @@ It redirects `LOCALAPPDATA` into `extension/tests/tmp/`, sends real frames to
 ## Known limitations
 
 - Visual rendering of the popup and settings page was checked headlessly at
-  400 px and at 390/620/900 px. The live extension still needs a manual pass in
-  Chrome for real account data, permissions and native-bridge behavior.
+  400 px and at 320/390/620/900 px in both light and dark themes. The live
+  extension still needs a manual pass in Chrome for real account data,
+  permissions and native-bridge behavior.
 - The Free-plan path depends on claude.ai's reply format; if Anthropic changes
   it, the page-world reader needs updating.
 - The bridge profile ID only changes where the file is written; the widget

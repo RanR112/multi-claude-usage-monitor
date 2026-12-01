@@ -13,10 +13,23 @@
         }
     }
 
+    function resolve(pref) {
+        if (pref !== "auto") return pref;
+        try {
+            return window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+        } catch (e) {
+            return "light";
+        }
+    }
+
     function apply(pref) {
         root.setAttribute("data-theme-pref", pref);
-        if (pref === "auto") root.removeAttribute("data-theme");
-        else root.setAttribute("data-theme", pref);
+        // Resolve Auto here so the CSS always has one concrete palette. This
+        // keeps manual Light correct even when the OS is dark, and manual Dark
+        // correct even when the OS is light.
+        root.setAttribute("data-theme", resolve(pref));
     }
 
     function updateButton(btn, pref) {
@@ -27,6 +40,16 @@
 
     // Terapkan segera, sebelum body dirender
     apply(read());
+
+    // Ikuti perubahan tema sistem selama pilihan Auto aktif.
+    try {
+        var media = window.matchMedia("(prefers-color-scheme: dark)");
+        var onSystemTheme = function () {
+            if (read() === "auto") apply("auto");
+        };
+        if (media.addEventListener) media.addEventListener("change", onSystemTheme);
+        else if (media.addListener) media.addListener(onSystemTheme);
+    } catch (e) {}
 
     document.addEventListener("DOMContentLoaded", function () {
         var btn = document.getElementById("themeBtn");
@@ -44,6 +67,10 @@
 
     // Sinkron antar halaman (popup, settings, welcome) saat pilihan berubah
     window.addEventListener("storage", function (e) {
-        if (e.key === KEY) apply(read());
+        if (e.key !== KEY) return;
+        var pref = read();
+        apply(pref);
+        var btn = document.getElementById("themeBtn");
+        if (btn) updateButton(btn, pref);
     });
 })();

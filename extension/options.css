@@ -61,7 +61,7 @@ body {
 }
 
 .nav a:hover { color: var(--ink); }
-.nav a:hover .nav-index { color: var(--navy); }
+.nav a:hover .nav-index { color: var(--link); }
 
 .nav-index {
   font-family: var(--font-mono);
