@@ -50,6 +50,8 @@ A Windows usage monitor for Claude accounts, featuring a taskbar indicator power
 
 The Claude usage indicator should now appear on your Windows taskbar.
 
+The indicator is positioned at the **Dock left margin** offset (in DIPs, default `100`) from the left edge of the taskbar, so it is not attached to the Start button. On a taskbar with the default centered alignment it sits in the empty area left of the icons; on a left-aligned taskbar you may need to increase the margin so it does not cover the Start, Search or app buttons. You can change it in the mod settings in Windhawk.
+
 ---
 
 ## Building from Source
@@ -95,4 +97,4 @@ GitHub Actions will build the packages and attach them to the corresponding Rele
 
 ## License
 
-See the repository for license information.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
