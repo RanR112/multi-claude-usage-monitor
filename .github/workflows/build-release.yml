@@ -9,7 +9,9 @@ on:
       - "v*"
     paths:
       - "bridge/**"
+      - "extension/**"
       - "installer/**"
+      - "windhawk-mod/**"
       - ".github/workflows/build-release.yml"
 
   pull_request:
@@ -17,7 +19,9 @@ on:
       - main
     paths:
       - "bridge/**"
+      - "extension/**"
       - "installer/**"
+      - "windhawk-mod/**"
       - ".github/workflows/build-release.yml"
 
   workflow_dispatch:
@@ -89,9 +93,62 @@ jobs:
           path: installer/output/ClaudeUsageBridge-Setup.exe
           if-no-files-found: error
 
+      - name: Package Extension
+        id: extension
+        shell: pwsh
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "claude-usage-extension"
+          if (Test-Path $staging) {
+            Remove-Item $staging -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $staging | Out-Null
+
+          # Copy the extension contents (tests are not needed in the packaged build)
+          Copy-Item -Path "extension/*" -Destination $staging -Recurse -Force
+          Remove-Item -Path (Join-Path $staging "tests") -Recurse -Force -ErrorAction SilentlyContinue
+
+          $outputDir = Join-Path $PWD "dist"
+          New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
+
+          $zip = Join-Path $outputDir "ClaudeUsageMonitor-Extension.zip"
+          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zip -CompressionLevel Optimal
+
+          Write-Host "Created $zip"
+          "path=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Extension Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeUsageMonitor-Extension
+          path: ${{ steps.extension.outputs.path }}
+          if-no-files-found: error
+
+      - name: Package Windhawk Mod
+        id: windhawk
+        shell: pwsh
+        run: |
+          $outputDir = Join-Path $PWD "dist"
+          New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
+
+          $zip = Join-Path $outputDir "ClaudeUsageMonitor-Windhawk-Mod.zip"
+          Compress-Archive -Path "windhawk-mod/*" -DestinationPath $zip -CompressionLevel Optimal
+
+          Write-Host "Created $zip"
+          "path=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windhawk Mod Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeUsageMonitor-Windhawk-Mod
+          path: ${{ steps.windhawk.outputs.path }}
+          if-no-files-found: error
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: installer/output/ClaudeUsageBridge-Setup.exe
+          files: |
+            installer/output/ClaudeUsageBridge-Setup.exe
+            ${{ steps.extension.outputs.path }}
+            ${{ steps.windhawk.outputs.path }}
           generate_release_notes: true

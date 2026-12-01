@@ -5,31 +5,28 @@ A Windows usage monitor for Claude accounts, featuring a taskbar indicator power
 
 ## Installation
 
-### 1. Download the Extension
+### 1. Download the Release Files
 
-Download or clone this repository:
-
-```bash
-git clone https://github.com/RanR112/multi-claude-usage-monitor.git
-```
-
-Alternatively, download the repository as a ZIP file and extract it.
+1. Open the [Releases](https://github.com/RanR112/multi-claude-usage-monitor/releases) page.
+2. From the latest release, download:
+   - `ClaudeUsageBridge-Setup.exe`
+   - `ClaudeUsageMonitor-Extension.zip`
+   - `ClaudeUsageMonitor-Windhawk-Mod.zip`
+3. Extract `ClaudeUsageMonitor-Extension.zip` to a folder on your computer.
 
 ### 2. Install the Chrome Extension
 
 1. Open Chrome and navigate to `chrome://extensions`.
 2. Enable **Developer mode**.
 3. Click **Load unpacked**.
-4. Select the `extension` folder from this repository.
+4. Select the extracted extension folder (the folder that contains `manifest.json`).
 5. Copy the Extension ID displayed below the extension name.
 
 ### 3. Install Claude Usage Bridge
 
-1. Open the [Releases](https://github.com/RanR112/multi-claude-usage-monitor/releases) page.
-2. Download the latest `ClaudeUsageBridge-Setup.exe`.
-3. Run the installer.
-4. Follow the installation instructions.
-5. Enter the Extension ID copied in the previous step.
+1. Run the `ClaudeUsageBridge-Setup.exe` downloaded in step 1.
+2. Follow the installation instructions.
+3. Enter the Extension ID copied in the previous step.
 
 **Important:** You do not need to install Rust, Cargo, Visual Studio, or any development tools. The bridge executable is already compiled and included in the installer.
 
@@ -43,10 +40,13 @@ Alternatively, download the repository as a ZIP file and extract it.
 ### 5. Install the Windhawk Mod
 
 1. Open Windhawk.
-2. Create a new mod.
-3. Copy the contents of `windhawk-mod/claude-usage-monitor.wh.cpp`.
-4. Paste the code into the Windhawk editor.
-5. Click **Compile Mod**.
+2. Open the **Explore** tab in Windhawk and search for **Claude Usage Monitor** in the mod list.
+3. If the mod appears, click **Install**.
+4. If the mod does not appear in the list, create a new mod:
+   1. Click **Create New Mod**.
+   2. Extract `ClaudeUsageMonitor-Windhawk-Mod.zip`, then open `claude-usage-monitor.wh.cpp` (or use the `windhawk-mod` folder if you cloned the repository).
+   3. Copy the entire code into the Windhawk editor.
+   4. Click **Compile Mod**.
 
 The Claude usage indicator should now appear on your Windows taskbar.
 
@@ -78,9 +78,9 @@ installer/output/ClaudeUsageBridge-Setup.exe
 
 ### Automated Builds
 
-GitHub Actions automatically builds the Windows installer when changes are pushed to the `main` branch.
+GitHub Actions automatically builds the Windows installer, the extension package, and the Windhawk mod package when changes are pushed to the `main` branch.
 
-The generated installer can be downloaded from the workflow's Artifacts section.
+The generated packages can be downloaded from the workflow's Artifacts section.
 
 To publish a GitHub Release, push a version tag:
 
@@ -89,7 +89,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-GitHub Actions will build the installer and attach it to the corresponding Release.
+GitHub Actions will build the packages and attach them to the corresponding Release.
 
 ---
 
