@@ -5,6 +5,7 @@
 // @version         1.0.0
 // @author          Ran
 // @github          https://github.com/RanR112
+// @license         MIT
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
@@ -38,14 +39,28 @@ Once the companion application is installed and working, you can install this Wi
 
 ## Features
 
-- Displays session usage for up to 3 accounts directly on the taskbar, with green, yellow, and red progress indicators.
-- Click the indicator to open a detailed popup showing session usage, weekly usage, and reset times for up to 16 accounts.
-- Click an account name to open Claude in its corresponding Chrome profile.
-- Includes a Ping button that opens Claude with a prepared message.
-- Automatically selects Haiku 5.5 with Low effort through the companion Chrome extension when using the Ping integration.
-- Smooth animations and six selectable visual themes.
-- Scrollable account list with mouse wheel, dragging, arrow keys, and precision touchpad support.
-- Automatically hides while a fullscreen application or game is running.
+Claude Usage Monitor provides a convenient way to monitor
+multiple Claude accounts directly from the Windows taskbar.
+
+### Taskbar Indicator
+
+Displays Claude usage information directly on the Windows taskbar.
+
+![Taskbar Indicator](https://i.imgur.com/DoPyqnq.png)
+
+### Usage Popup
+
+Provides detailed usage information for your configured accounts,
+including session usage, weekly usage, and reset times.
+
+![Usage Popup](https://i.imgur.com/4Y3zGtd.png)
+
+### Additional Features
+
+- Supports up to 16 Claude accounts.
+- Displays up to 3 accounts in the taskbar indicator.
+- Supports multiple visual themes.
+- Opens the corresponding Claude account in its Chrome profile.
 
 ## Requirements
 
