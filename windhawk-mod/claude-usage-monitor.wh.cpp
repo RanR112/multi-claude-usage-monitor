@@ -1,8 +1,10 @@
 // ==WindhawkMod==
 // @id              claude-usage-monitor
 // @name            Claude Usage Monitor
-// @description     Displays Claude account usage beside the Windows Start button (Windows 11 acrylic UI, animated, multiple themes)
-// @version         1.7.2
+// @description     Displays your Claude account usage directly on the Windows 11 taskbar, next to the Start button.
+// @version         1.0.0
+// @author          Ran
+// @github          https://github.com/RanR112
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
@@ -11,38 +13,85 @@
 /*
 # Claude Usage Monitor
 
-Shows your Claude account usage right on the Windows 11 taskbar, next to the Start button.
+Displays your Claude account usage directly on the Windows 11 taskbar, next to the Start button.
+
+**! Important: This mod requires Claude Usage Monitor to be installed and configured first.** The Windhawk mod alone cannot collect or retrieve Claude usage data.
+
+## Prerequisites
+
+Before installing this mod, you must install and configure the companion application:
+
+**[Claude Usage Monitor – GitHub Repository](https://github.com/RanR112/multi-claude-usage-monitor)**
+
+Follow the installation instructions in the repository's README. The setup requires:
+
+1. **Chrome Extension** – Install the extension using Chrome's Developer Mode and configure your Claude account profiles.
+2. **Claude Usage Bridge** – Download and install the latest `ClaudeUsageBridge-Setup.exe` from the [GitHub Releases](https://github.com/RanR112/multi-claude-usage-monitor/releases) page.
+3. **Extension Configuration** – Configure your Profile ID and make sure the extension is working correctly.
+4. **Verify Data** – Ensure the companion application is generating usage data files in:
+
+   `%LOCALAPPDATA%\Claude Usage Monitor\account-N.json`
+
+   Where `N` represents the account number (1–16).
+
+Once the companion application is installed and working, you can install this Windhawk mod.
 
 ## Features
 
-- A compact taskbar indicator showing session usage for up to 3 accounts, with green, yellow, and red progress bars.
-- Click the indicator to open a popup with details for all accounts: session, weekly usage, and reset times.
-- Click an account name in the popup to open claude.ai in the matching Chrome profile.
-- Click the Ping icon (circle with an exclamation mark, beside the open-link icon) to open claude.ai in the matching Chrome profile with a prepared message (default `hi`). The message is never sent automatically. The companion Chrome extension selects Haiku 5.5 with Low effort.
-- The popup scrolls with the mouse wheel, drag, arrow keys, or a precision touchpad.
-- Automatically hides while a fullscreen app or game is running.
-- Smooth animations and 6 selectable themes.
-
-## Themes
-
-Window Acrylic, Midnight Solid, Frosted Light, Claude Warm, Neon Cyber, and Mono Flat.
+- Displays session usage for up to 3 accounts directly on the taskbar, with green, yellow, and red progress indicators.
+- Click the indicator to open a detailed popup showing session usage, weekly usage, and reset times for up to 16 accounts.
+- Click an account name to open Claude in its corresponding Chrome profile.
+- Includes a Ping button that opens Claude with a prepared message.
+- Automatically selects Haiku 5.5 with Low effort through the companion Chrome extension when using the Ping integration.
+- Smooth animations and six selectable visual themes.
+- Scrollable account list with mouse wheel, dragging, arrow keys, and precision touchpad support.
+- Automatically hides while a fullscreen application or game is running.
 
 ## Requirements
 
 - Windows 11.
-- A bridge or extension that writes usage data to
-  `%LOCALAPPDATA%\Claude Usage Monitor\account-N.json` (N = 1 to 16).
-- For Ping: the Chrome extension with "Enable Windhawk Ping integration" turned on.
+- [Claude Usage Monitor companion application](https://github.com/RanR112/multi-claude-usage-monitor) installed and configured.
+- Chrome Extension and Claude Usage Bridge running correctly.
+- Usage data files available in `%LOCALAPPDATA%\Claude Usage Monitor\`.
+- For the Ping feature, enable **Enable Windhawk Ping integration** in the Chrome Extension settings.
 
 ## Settings
 
-- **Theme**: the visual theme of the indicator and popup.
-- **Dock left margin**: horizontal offset of the indicator from the left edge of the taskbar dock, in DIPs.
-- **Ping message**: the message prepared in Claude when clicking the Ping button (default `hi`).
+- **Theme** – Choose between Window Acrylic, Midnight Solid, Frosted Light, Claude Warm, Neon Cyber, and Mono Flat.
+- **Dock left margin** – Adjust the horizontal position of the indicator relative to the left edge of the taskbar dock.
+- **Ping message** – Customize the message prepared when clicking the Ping button. Defaults to `hi`.
+
+## Installation
+
+1. Make sure the companion application is installed and working.
+2. Install this mod through Windhawk.
+3. The usage indicator should appear on your Windows 11 taskbar.
+
+If the indicator does not display any account information, verify that the companion application is running and that the required JSON files exist in the expected directory.
+
+## Troubleshooting
+
+**No usage data displayed?**
+- Verify that the Chrome Extension is installed and configured.
+- Check that Claude Usage Bridge is installed and working.
+- Make sure the usage data files exist in `%LOCALAPPDATA%\Claude Usage Monitor\`.
+
+**Ping button does not work?**
+- Make sure the Chrome Extension is installed.
+- Enable **Enable Windhawk Ping integration** in the extension settings.
+- Verify that the corresponding Chrome profile is available.
+
+## Links
+
+- [GitHub Repository](https://github.com/RanR112/multi-claude-usage-monitor)
+- [Download Latest Release](https://github.com/RanR112/multi-claude-usage-monitor/releases)
+- [Report Issues](https://github.com/RanR112/multi-claude-usage-monitor/issues)
 
 ## Notes
 
-This mod runs inside `explorer.exe`. Theme changes apply instantly without restarting explorer.
+This mod runs inside `explorer.exe` and reads locally generated usage data. It does not independently authenticate with Claude or retrieve usage information from Claude's servers.
+
+Install and configure the companion application before using this mod.
 */
 // ==/WindhawkModReadme==
 
@@ -66,27 +115,6 @@ This mod runs inside `explorer.exe`. Theme changes apply instantly without resta
   $description: Message to prepare when clicking the Ping button.
 */
 // ==/WindhawkModSettings==
-
-// Versi ini berjalan DI DALAM explorer.exe (bukan tool-mod terpisah), supaya
-// window indikator bisa memakai z-order band yang sama dengan taskbar.
-// Dengan begitu indikator tidak tertutup panel Start / Wi-Fi / Notifikasi.
-//
-// v1.7.1 - Tooltip pada ikon open-link dan Ping (digambar sendiri di popup,
-//          muncul setelah hover 0,45 detik).
-//
-// v1.7.0 - Tombol Ping:
-//  * Ikon Ping (lingkaran + tanda seru) di sebelah ikon open-link, dengan
-//    hit area terpisah. Klik membuka claude.ai/new?q=<pesan> di profil Chrome
-//    yang cocok. Pesan diatur lewat setting PING_MESSAGE (default "hi").
-//  * Model/effort (Haiku 5.5 + Low) ditangani oleh Chrome extension.
-//
-// v1.6.0 - Sistem tema:
-//  * Semua warna/bentuk dipindah ke struct Theme. Tema dipilih lewat dropdown
-//    di setting (THEME). Tema "Window Acrylic" = tampilan asli (tidak diubah).
-//  * Ganti tema langsung berlaku tanpa restart explorer.
-//
-// v1.5.x - Animasi, scroll popup (hook roda mouse, drag, Precision Touchpad),
-//          logging dinonaktifkan.
 
 #ifndef NOMINMAX
 #define NOMINMAX
