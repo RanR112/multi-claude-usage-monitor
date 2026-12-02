@@ -89,9 +89,13 @@
         if (kind.type === "timeline") {
             const isConnectProto = type.includes("application/connect+proto");
             const isEventStream = type.includes("text/event-stream");
-            return isConnectProto || isEventStream
-                ? (response) => scanTimeline(response.body)
-                : null;
+            if (isConnectProto)
+                return (response) => scanTimeline(response.body);
+            // Some builds answer the same RPC as SSE instead of Connect
+            // frames; treating the SSE body as frames drops the whole reply.
+            if (isEventStream)
+                return (response) => scanTimelineSse(response.body);
+            return null;
         }
 
         if (type.includes("text/event-stream")) {
@@ -194,8 +198,8 @@
 
     function findMessageLimit(node, depth) {
         if (!node || typeof node !== "object" || depth > 4) return null;
-        if (node.message_limit && typeof node.message_limit === "object")
-            return node.message_limit;
+        const limit = node.message_limit || node.messageLimit;
+        if (limit && typeof limit === "object") return limit;
         if (node.windows && typeof node.windows === "object") return node;
         for (const key of Object.keys(node)) {
             const found = findMessageLimit(node[key], depth + 1);
@@ -206,8 +210,10 @@
 
     function toWindow(win) {
         if (!win || typeof win !== "object") return null;
-        const utilization = Number(win.utilization);
-        const resetsAt = Number(win.resets_at);
+        const utilization = Number(win.utilization ?? win.percent);
+        const resetsAt = Number(
+            win.resets_at ?? win.resetsAt ?? win.reset_time ?? win.resetTime,
+        );
         if (
             !Number.isFinite(utilization) ||
             !Number.isFinite(resetsAt) ||
@@ -319,17 +325,120 @@
         }
     }
 
+    // The Unified interface in some builds wraps the same timeline in SSE:
+    // `data:` lines whose payload is JSON or a base64 Connect frame. The
+    // Connect path above would read `data:` as a frame header and drop it.
+    async function scanTimelineSse(body) {
+        if (!body) return;
+        const reader = body.getReader();
+        let carry = null; // start of a line the previous chunk cut off
+        let bytes = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.byteLength;
+            if (bytes > MAX_BYTES) {
+                reader.cancel().catch(() => {});
+                return;
+            }
+            const chunk = carry ? concat(carry, value) : value;
+            carry = null;
+            let start = 0;
+            for (
+                let nl = chunk.indexOf(0x0a);
+                nl !== -1;
+                nl = chunk.indexOf(0x0a, start)
+            ) {
+                handleTimelineLine(chunk.subarray(start, nl));
+                start = nl + 1;
+            }
+            if (start < chunk.length) {
+                carry = chunk.slice(start);
+                if (carry.length > MAX_LINE) carry = null;
+            }
+        }
+    }
+
+    function handleTimelineLine(line) {
+        if (!line.length) return;
+        if (line[line.length - 1] === 0x0d)
+            line = line.subarray(0, line.length - 1);
+        if (!startsWith(line, DATA_PREFIX)) return;
+        const payload = trimBytes(line.subarray(DATA_PREFIX.length));
+        if (!payload.length) return;
+        const text = new TextDecoder().decode(payload).trim();
+        if (!text || text === "[DONE]") return;
+        sawReply = true;
+        if (text.startsWith("{") || text.startsWith("[")) {
+            try {
+                const found = findMessageLimit(JSON.parse(text), 0);
+                if (found) reportMessageLimit(found, null);
+            } catch {
+                /* not JSON: fall through to a Connect payload */
+            }
+            return;
+        }
+        // Some builds send each Connect payload base64-encoded over SSE.
+        if (text.length > 8 && /^[A-Za-z0-9+/]+={0,2}$/.test(text)) {
+            const decoded = base64Bytes(text);
+            if (decoded && !readConnectPayload(decoded)) readFrame(decoded);
+        }
+    }
+
+    // A base64 line may carry the 5-byte Connect header too; strip it before
+    // readFrame. Gzip and end frames are not decoded here.
+    function readConnectPayload(bytes) {
+        if (bytes.length <= FRAME_HEADER) return false;
+        const flags = bytes[0];
+        if (flags > 2) return false;
+        const length =
+            bytes[1] * 0x1000000 +
+            (bytes[2] << 16) +
+            (bytes[3] << 8) +
+            bytes[4];
+        if (length <= 0 || length > MAX_FRAME) return false;
+        if (length !== bytes.length - FRAME_HEADER) return false;
+        if (flags & 0x02) return true;
+        if (flags & 0x01) return true;
+        if (flags !== 0) return true;
+        return readFrame(bytes.subarray(FRAME_HEADER));
+    }
+
+    function trimBytes(bytes) {
+        let start = 0;
+        let end = bytes.length;
+        while (start < end && (bytes[start] === 0x20 || bytes[start] === 0x09))
+            start++;
+        while (
+            end > start &&
+            (bytes[end - 1] === 0x20 || bytes[end - 1] === 0x09)
+        )
+            end--;
+        return bytes.subarray(start, end);
+    }
+
+    function base64Bytes(text) {
+        try {
+            const bin = atob(text);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        } catch {
+            return null;
+        }
+    }
+
     function readFrame(payload) {
         // Quick test on raw bytes: a length-2 field holding "5h" or "7d".
         if (
             !payload ||
             !(hasLabel(payload, 0x35, 0x68) || hasLabel(payload, 0x37, 0x64))
         )
-            return;
+            return false;
         const found = {};
         findWindows(payload, 0, payload.length, 0, found);
         const rated = (w) => Boolean(w && w.utilization !== null);
-        if (!rated(found.session) && !rated(found.weekly)) return;
+        if (!rated(found.session) && !rated(found.weekly)) return false;
         const limits = {
             session: toLimit(found.session),
             weekly: toLimit(found.weekly),
@@ -337,7 +446,7 @@
         const eventKey = fnv1a(payload);
         if (recentKeys.includes(eventKey)) {
             sawReply = false;
-            return;
+            return false;
         }
         recentKeys.push(eventKey);
         if (recentKeys.length > RECENT_KEYS) recentKeys.shift();
@@ -346,6 +455,7 @@
         sawReply = false;
         if (reply) sentAt = 0;
         post(limits, null, eventKey, reply);
+        return true;
     }
 
     // proto3 leaves a 0.0 double out of the frame: a window with its reset but

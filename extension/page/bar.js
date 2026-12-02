@@ -96,6 +96,13 @@
     }
   }
 
+  // The background asks this over tabs.sendMessage before re-injecting a copy,
+  // so a living bar is left alone (and a reloaded extension's orphan is found).
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type !== 'CUM_BAR_PING') return;
+    sendResponse({ ok: true, enabled: state.enabled });
+  });
+
   // ── Relay: stream.js (page world) → background ───────────────────────────
   // The background validates every field; the page world is not trusted.
   window.addEventListener('message', (event) => {
