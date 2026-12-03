@@ -3,6 +3,35 @@
 
 A Windows usage monitor for Claude accounts, featuring a taskbar indicator powered by Windhawk.
 
+### Usage Bar on Claude Chat
+
+Displays Claude's session and weekly usage directly within the Claude chat interface, allowing you to monitor your limits without opening the extension.
+
+![Usage Bar on Claude Chat](https://i.imgur.com/OLFfS1f.png)
+
+### Usage Popup Extension
+
+View usage statistics for all configured Claude accounts through the Chrome extension popup, with support for both dark and light themes.
+
+Darkmode
+![Usage Popup Extension - Darkmode](https://i.imgur.com/P3ZloL4.png)
+
+Lightmode
+![Usage Popup Extension - Lightmode](https://i.imgur.com/VPFUw7t.png)
+
+### Taskbar Indicator
+
+Shows the session and weekly usage of up to 3 accounts on the Windows taskbar.
+
+![Taskbar Indicator](https://i.imgur.com/DoPyqnq.png)
+
+### Usage Popup
+
+Provides detailed usage information for your configured accounts,
+including session usage, weekly usage, and reset times.
+
+![Usage Popup](https://i.imgur.com/4Y3zGtd.png)
+
 ## Installation
 
 ### 1. Download the Release Files
